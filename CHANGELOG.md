@@ -4,6 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org): a major number for ch
 
 ## Unreleased
 
+- Sign-in is with Google; the emailed sign-in link is removed
 - A How to play page, reached from a help icon in the header
 - The Answers page follows a game played on another device signed in to the same account
 - The header shows only the logo mark on small screens

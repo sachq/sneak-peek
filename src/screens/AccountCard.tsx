@@ -1,10 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { sendSignInLink, signOut, syncNow } from '../data/sync/run';
+import { signInWithGoogle, signOut, syncNow } from '../data/sync/run';
 import { useSync } from '../hooks/useSync';
 
 const TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -12,23 +10,18 @@ const TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle
 /** Optional sign-in. Signed in, packs and settings are copied to the host's account and back. */
 export function AccountCard() {
   const sync = useSync();
-  const [email, setEmail] = useState('');
-  const [sending, setSending] = useState(false);
-  // The address a link was sent to, or why sending failed
-  const [sent, setSent] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [googleFailure, setGoogleFailure] = useState<string | null>(null);
 
-  const send = async (event: FormEvent) => {
-    event.preventDefault();
-    const address = email.trim();
-    if (address === '') return;
-    setSending(true);
-    setSent(null);
-    setFailure(null);
-    const problem = await sendSignInLink(address);
-    setSending(false);
-    if (problem) setFailure(problem);
-    else setSent(address);
+  const google = async () => {
+    setLeaving(true);
+    setGoogleFailure(null);
+    const problem = await signInWithGoogle();
+    // Without a problem the browser is already leaving for Google.
+    if (problem) {
+      setGoogleFailure(problem);
+      setLeaving(false);
+    }
   };
 
   let status = 'Not synced yet.';
@@ -71,41 +64,26 @@ export function AccountCard() {
           </p>
         </CardContent>
       ) : (
-        <CardContent>
-          <form className="grid gap-2" onSubmit={(event) => void send(event)}>
-            <Label htmlFor="account-email">Email</Label>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                id="account-email"
-                className="min-w-0 flex-1"
-                type="email"
-                autoComplete="off"
-                required
-                value={email}
-                aria-describedby="account-hint"
-                onChange={(event) => setEmail(event.target.value)}
-              />
-              <Button type="submit" disabled={sending}>
-                {sending ? 'Sending…' : 'Send sign-in link'}
-              </Button>
-            </div>
-            <p id="account-hint" className="text-sm text-muted-foreground">
-              Optional. Sign in to keep your packs and settings on every device you use. Without an
-              account everything stays in this browser, as before.
-            </p>
-            {sent && (
-              <Alert aria-live="polite">
-                <AlertDescription>
-                  A sign-in link is on its way to {sent}. Open it in this browser.
-                </AlertDescription>
-              </Alert>
-            )}
-            {failure && (
+        <CardContent className="grid gap-4">
+          <div className="grid gap-2">
+            <Button
+              className="justify-self-start"
+              type="button"
+              disabled={leaving}
+              onClick={() => void google()}
+            >
+              {leaving ? 'Opening Google…' : 'Continue with Google'}
+            </Button>
+            {googleFailure && (
               <Alert variant="destructive" aria-live="polite">
-                <AlertDescription>The link could not be sent: {failure}</AlertDescription>
+                <AlertDescription>Google sign-in could not start: {googleFailure}</AlertDescription>
               </Alert>
             )}
-          </form>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Optional. Sign in to keep your packs and settings on every device you use. Without an
+            account everything stays in this browser, as before.
+          </p>
         </CardContent>
       )}
     </Card>

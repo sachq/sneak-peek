@@ -14,7 +14,7 @@ In the first version:
 - Pack export and import for reuse
 - Adding an image from the internet in the pack editor: a search of Wikimedia Commons or Openverse, or a pasted picture address. Openverse results are not filtered
 - Filling a pack with AI from its category and an optional note from the host on what they want: Claude writes the answers and descriptions, and each picture comes from Wikipedia or Wikimedia Commons. It uses the host's own Anthropic API key, entered in Settings and kept in that browser
-- Optional sign-in by email link, with the host's own packs and settings synced through a Supabase project. Without an account, or in a build with no Supabase project, the app works as before
+- Optional sign-in with Google, with the host's own packs and settings synced through a Supabase project. Without an account, or in a build with no Supabase project, the app works as before
 - The Answers page on another device: signed in to the same account, the host's phone or tablet lists the answers and follows the game being played on the laptop
 
 Out of scope (do not build):
@@ -67,7 +67,7 @@ Round end:
 | Cropping | `react-easy-crop` | Manual square crop in the pack editor |
 | Styling | Tailwind CSS + shadcn/ui | Ready-made accessible components; one theme file gives the light and dark themes |
 | Tests | Vitest, reducer only | All the rules live in the reducer |
-| Sync (optional) | Supabase: email-link sign-in, Postgres, file storage, Realtime | Hosted, so there is no server to run; the browser talks to it directly |
+| Sync (optional) | Supabase: Google sign-in, Postgres, file storage, Realtime | Hosted, so there is no server to run; the browser talks to it directly |
 | Hosting | Static build, run locally | No dependency on the venue's Wi-Fi |
 
 Browser storage belongs to one browser on one machine. Moving a pack to another laptop requires the export file, or signing in on both.

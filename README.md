@@ -11,7 +11,7 @@ One laptop is mirrored to a TV. The host judges guesses out loud and records the
 - Pack export and import
 - Images from the internet: a search of Wikimedia Commons or Openverse, or a pasted picture address
 - Packs filled by AI from a category, using your own Anthropic API key
-- Optional sign-in to copy your own packs and settings between devices
+- Optional sign-in with Google to copy your own packs and settings between devices
 - Answers on a second tab, or on your phone: signed in to the same account, it follows the game as it goes
 
 The app is a static build with no server of its own. Setting up and playing a game work offline; everything is kept in the browser.

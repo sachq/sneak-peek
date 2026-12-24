@@ -232,14 +232,16 @@ export function startSync(): void {
   window.addEventListener('online', syncNow);
 }
 
-/** Emails a sign-in link. Returns why it failed, or null when the link is on its way. */
-export async function sendSignInLink(email: string): Promise<string | null> {
+/**
+ * Sends the host to Google to sign in; they come back to the home page signed in.
+ * Returns why it could not start, or null when the browser is on its way to Google.
+ */
+export async function signInWithGoogle(): Promise<string | null> {
   try {
     const client = await getClient();
-    const { error } = await client.auth.signInWithOtp({
-      email,
-      // The home page: the one address the Supabase project allows links to return to.
-      options: { emailRedirectTo: `${window.location.origin}/` },
+    const { error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/` },
     });
     return error ? error.message : null;
   } catch {

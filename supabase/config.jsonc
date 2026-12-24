@@ -8,7 +8,7 @@
   "project_id": "sneak-peak",
 
   "auth": {
-    // Where sign-in links send the host back to. Add the address of every place the app
+    // Where signing in sends the host back to. Add the address of every place the app
     // is served from.
     "site_url": "https://sneak-peek.sachq.com",
     "additional_redirect_urls": [
