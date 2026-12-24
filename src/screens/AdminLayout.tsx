@@ -40,8 +40,22 @@ export function AdminLayout({ section, children }: { section: string; children: 
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-10 border-b bg-background">
         <nav className="mx-auto flex h-14 max-w-3xl items-center gap-1 px-4">
-          <a className="mr-auto" href="#/">
-            <img className="h-7 w-auto" src={logo} alt="Sneak Peek" width={912} height={160} />
+          <a className="mr-auto shrink-0" href="#/">
+            {/* Small screens have no room for the name, so they get the mark alone. */}
+            <img
+              className="size-7 sm:hidden"
+              src={`${import.meta.env.BASE_URL}favicon.png`}
+              alt="Sneak Peek"
+              width={64}
+              height={64}
+            />
+            <img
+              className="hidden h-7 w-auto sm:block"
+              src={logo}
+              alt="Sneak Peek"
+              width={912}
+              height={160}
+            />
           </a>
           {LINKS.map((link) => {
             const current = link.section === section;
