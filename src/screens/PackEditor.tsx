@@ -1,0 +1,557 @@
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  GlobeIcon,
+  LockIcon,
+  PlusIcon,
+  SparklesIcon,
+} from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
+import { BlobImage } from '../components/BlobImage';
+import { getPack, savePack } from '../data/db';
+import { latestSaver } from '../data/latestSaver';
+import { packsReplaced } from '../data/sync/signal';
+import {
+  AiError,
+  answerKey,
+  DEFAULT_IDEA_COUNT,
+  generateIdeas,
+  IDEA_COUNTS,
+  MAX_INSTRUCTIONS,
+} from '../data/aiPack';
+import { loadAiKey } from '../data/aiKey';
+import {
+  cropCentre,
+  MIN_SIDE,
+  pictureIsBigEnough,
+  prepareSource,
+  TOO_SMALL_MESSAGE,
+} from '../data/image';
+import { fetchImage, findPicture, LOOKUP_GAP_MS, pause } from '../data/internet';
+import { UNTITLED_PACK } from '../data/packs';
+import type { CropArea, Pack, Round } from '../data/types';
+import type { Settings } from '../game/types';
+import { InternetImageDialog } from './InternetImageDialog';
+
+// The crop tool is loaded when it is first opened, not with the rest of the app.
+const CropDialog = lazy(() =>
+  import('./CropDialog').then((module) => ({ default: module.CropDialog })),
+);
+
+/** The picture open in the crop dialog */
+interface Cropping {
+  url: string;
+  picture: Blob;
+  /** Set when adjusting an existing round; absent when adding a new one */
+  roundId?: string;
+  initialArea?: CropArea;
+  note?: string;
+}
+
+const NO_ORIGINAL_NOTE =
+  'Only the cropped square was kept for this image, so you can zoom in and move it, but not bring back what was cut off.';
+
+/** Filling the pack with AI: what it is doing now, and how it ended */
+interface AiRun {
+  busy: boolean;
+  /** Progress while busy, or the outcome afterwards */
+  message: string;
+  failed: boolean;
+}
+
+interface PackEditorProps {
+  packId: string;
+  gridSize: Settings['gridSize'];
+}
+
+export function PackEditor({ packId, gridSize }: PackEditorProps) {
+  // undefined while loading, null when the pack does not exist
+  const [pack, setPack] = useState<Pack | null | undefined>(undefined);
+  const [cropping, setCropping] = useState<Cropping | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  // The image being edited; the first one until the admin picks another.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [searching, setSearching] = useState(false);
+  // Why the last picture chosen was turned away, if it was
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [aiCount, setAiCount] = useState(DEFAULT_IDEA_COUNT);
+  const [ai, setAi] = useState<AiRun | null>(null);
+  // What the host wants from the AI, beyond the category; not saved with the pack
+  const [aiNote, setAiNote] = useState('');
+  // The newest pack, for work that adds images over several seconds while edits go on.
+  const latest = useRef<Pack | null>(null);
+  // One write at a time: while one runs, only the newest edit waits for its turn.
+  const [save] = useState(() => latestSaver(savePack, (saved) => setSaveFailed(!saved)));
+
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      void getPack(packId).then((found) => {
+        if (!live) return;
+        latest.current = found ?? null;
+        setPack(found ?? null);
+      });
+    load();
+    // A newer copy of this pack from another device replaces what is shown here.
+    const stop = packsReplaced.on((ids) => {
+      if (ids.includes(packId)) load();
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [packId]);
+
+  // Keeps the chosen thumbnail in view, for example after adding an image at the end.
+  useEffect(() => {
+    if (selectedId) {
+      document
+        .getElementById(`thumb-${selectedId}`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [selectedId, pack?.rounds.length]);
+
+  if (pack === undefined) return null;
+  if (pack === null) {
+    return (
+      <>
+        <h1 className="text-3xl font-semibold tracking-tight">Pack not found</h1>
+        <Button asChild variant="link" className="self-start px-0">
+          <a href="#/packs">Back to packs</a>
+        </Button>
+      </>
+    );
+  }
+
+  // Every change is saved at once, so nothing is lost on a refresh.
+  const update = (next: Pack) => {
+    latest.current = next;
+    setPack(next);
+    save(next);
+  };
+
+  const updateRound = (id: string, patch: Partial<Round>) =>
+    update({
+      ...pack,
+      rounds: pack.rounds.map((round) => (round.id === id ? { ...round, ...patch } : round)),
+    });
+
+  const selectedIndex = Math.max(
+    pack.rounds.findIndex((round) => round.id === selectedId),
+    0,
+  );
+  const selected = pack.rounds[selectedIndex];
+  const lastIndex = pack.rounds.length - 1;
+
+  const selectAt = (index: number) => setSelectedId(pack.rounds[index]?.id ?? null);
+
+  const removeRound = (index: number) => {
+    // The next image takes its place in the editor, or the one before if it was last.
+    const neighbour = pack.rounds[index + 1] ?? pack.rounds[index - 1];
+    setSelectedId(neighbour?.id ?? null);
+    update({ ...pack, rounds: pack.rounds.filter((_, other) => other !== index) });
+  };
+
+  const moveRound = (index: number, offset: number) => {
+    const rounds = [...pack.rounds];
+    const [moved] = rounds.splice(index, 1);
+    if (!moved) return;
+    rounds.splice(index + offset, 0, moved);
+    setSelectedId(moved.id);
+    update({ ...pack, rounds });
+  };
+
+  const closeCrop = () => {
+    if (cropping) URL.revokeObjectURL(cropping.url);
+    setCropping(null);
+  };
+
+  // A file that cannot be read is passed on as it is; the crop dialog reports it.
+  const cropNew = async (file: Blob) => {
+    setImageError(null);
+    const picture = await prepareSource(file).catch(() => file);
+    if (!(await pictureIsBigEnough(picture))) {
+      setImageError(TOO_SMALL_MESSAGE);
+      return;
+    }
+    setCropping({ url: URL.createObjectURL(picture), picture });
+  };
+
+  const onFileChosen = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Clear the input so the same file can be chosen again.
+    event.target.value = '';
+    if (file) void cropNew(file);
+  };
+
+  const category = pack.category.trim();
+  // Without the host's Anthropic API key, AI generation is locked.
+  const aiLocked = loadAiKey() === '';
+
+  // Claude lists answers for the category; each gets a picture from Wikipedia or Wikimedia Commons.
+  const fillWithAi = async () => {
+    const key = loadAiKey();
+    if (key === '' || category === '') return;
+    setAi({ busy: true, message: 'Asking Claude for ideas…', failed: false });
+    try {
+      // Read at the moment of the press, so images added since the last run count too.
+      const existing = (latest.current ?? pack).rounds
+        .map((round) => round.answer)
+        .filter((answer) => answer.trim() !== '');
+      const ideas = await generateIdeas(key, category, aiCount, existing, aiNote);
+      const missed: string[] = [];
+      let added = 0;
+      for (const [index, idea] of ideas.entries()) {
+        setAi({
+          busy: true,
+          message: `Finding picture ${index + 1} of ${ideas.length}: ${idea.answer}`,
+          failed: false,
+        });
+        try {
+          // The host may have typed this answer in while the run was going.
+          const taken = (latest.current ?? pack).rounds.some(
+            (round) => answerKey(round.answer) === answerKey(idea.answer),
+          );
+          if (taken) continue;
+          if (index > 0) await pause(LOOKUP_GAP_MS);
+          const found = await findPicture(idea.wikipediaTitle, idea.answer, category);
+          if (!found) throw new Error('No picture');
+          const cropped = await cropCentre(await fetchImage(found.url));
+          const current = latest.current;
+          // The host left this pack while it was filling: stop adding to it.
+          if (!current || current.id !== pack.id) return;
+          const round: Round = {
+            id: crypto.randomUUID(),
+            answer: idea.answer,
+            description: idea.description,
+            ...cropped,
+          };
+          update({ ...current, rounds: [...current.rounds, round] });
+          if (added === 0) setSelectedId(round.id);
+          added += 1;
+        } catch {
+          missed.push(idea.answer);
+        }
+      }
+      const skipped =
+        missed.length > 0
+          ? ` No picture of at least ${MIN_SIDE}×${MIN_SIDE} pixels was found for: ${missed.join(', ')}.`
+          : '';
+      setAi({
+        busy: false,
+        message: `Added ${added} new ${added === 1 ? 'image' : 'images'}. Check each picture and use Adjust image where the crop is off.${skipped}`,
+        failed: added === 0,
+      });
+    } catch (error) {
+      const message = error instanceof AiError ? error.message : 'Something went wrong. Try again.';
+      setAi({ busy: false, message, failed: true });
+    }
+  };
+
+  const adjustRound = (round: Round) => {
+    const picture = round.source?.image ?? round.image;
+    setCropping({
+      url: URL.createObjectURL(picture),
+      picture,
+      roundId: round.id,
+      initialArea: round.source?.area,
+      note: round.source ? undefined : NO_ORIGINAL_NOTE,
+    });
+  };
+
+  const onCropped = (image: Blob, area: CropArea) => {
+    if (!cropping) return;
+    const source = { image: cropping.picture, area };
+    if (cropping.roundId) {
+      updateRound(cropping.roundId, { image, source });
+    } else {
+      const round: Round = { id: crypto.randomUUID(), image, answer: '', description: '', source };
+      update({ ...pack, rounds: [...pack.rounds, round] });
+      setSelectedId(round.id);
+    }
+    closeCrop();
+  };
+
+  return (
+    <>
+      <Button asChild variant="link" className="self-start px-0">
+        <a href="#/packs">← All packs</a>
+      </Button>
+      <div className="grid gap-2">
+        <Label htmlFor="pack-name">Pack name</Label>
+        <Input
+          autoComplete="off"
+          id="pack-name"
+          className="h-10 text-lg font-medium md:text-lg"
+          value={pack.name}
+          placeholder={UNTITLED_PACK}
+          onChange={(event) => update({ ...pack, name: event.target.value })}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="pack-category">Category</Label>
+        <Input
+          autoComplete="off"
+          id="pack-category"
+          value={pack.category}
+          required
+          aria-invalid={pack.category.trim() === ''}
+          aria-describedby="pack-category-hint"
+          onChange={(event) => update({ ...pack, category: event.target.value })}
+        />
+        <p id="pack-category-hint" className="text-sm text-muted-foreground">
+          Required: one category for every image in this pack. It is shown during play when the
+          category hint is on in Settings.
+        </p>
+      </div>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            type="button"
+            disabled={category === '' || ai?.busy || aiLocked}
+            onClick={() => void fillWithAi()}
+          >
+            {aiLocked ? <LockIcon /> : <SparklesIcon />}
+            {ai?.busy ? 'Working…' : 'Generate images with AI'}
+          </Button>
+          <NativeSelect
+            aria-label="How many images to generate"
+            disabled={ai?.busy || aiLocked}
+            value={aiCount}
+            onChange={(event) => setAiCount(Number(event.target.value))}
+          >
+            {IDEA_COUNTS.map((count) => (
+              <NativeSelectOption key={count} value={count}>
+                {count} images
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {aiLocked ? (
+            <>
+              Locked: you need an Anthropic API key to generate images with AI. Add it in{' '}
+              <a className="underline underline-offset-4" href="#/settings">
+                Settings
+              </a>
+              .
+            </>
+          ) : category === '' ? (
+            'Enter a category first.'
+          ) : (
+            `Claude picks answers and descriptions for “${category}” and adds a picture for each from Wikipedia. Needs the internet.`
+          )}
+        </p>
+        <div className="grid gap-2">
+          <Label htmlFor="ai-note">What exactly are you looking for? (optional)</Label>
+          <Textarea
+            autoComplete="off"
+            id="ai-note"
+            rows={2}
+            maxLength={MAX_INSTRUCTIONS}
+            placeholder="For example: 90s films only, nothing animated"
+            disabled={ai?.busy || aiLocked}
+            value={aiNote}
+            onChange={(event) => setAiNote(event.target.value)}
+          />
+        </div>
+        {ai && (
+          <Alert variant={ai.failed ? 'destructive' : 'default'} aria-live="polite">
+            <AlertDescription>{ai.message}</AlertDescription>
+          </Alert>
+        )}
+      </div>
+      {imageError && (
+        <Alert variant="destructive" aria-live="polite">
+          <AlertDescription>{imageError}</AlertDescription>
+        </Alert>
+      )}
+      {saveFailed && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            The last change could not be saved. The browser’s storage may be full.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Carousel: every image as a thumbnail; the chosen one is edited below. */}
+      <div className="grid gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-medium">
+            {selected ? `Image ${selectedIndex + 1} of ${pack.rounds.length}` : 'No images yet'}
+          </h2>
+          <div className="flex gap-1">
+            <Button
+              variant="outline"
+              size="icon-sm"
+              type="button"
+              aria-label="Previous image"
+              disabled={selectedIndex <= 0}
+              onClick={() => selectAt(selectedIndex - 1)}
+            >
+              <ChevronLeftIcon />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              type="button"
+              aria-label="Next image"
+              disabled={selectedIndex >= lastIndex}
+              onClick={() => selectAt(selectedIndex + 1)}
+            >
+              <ChevronRightIcon />
+            </Button>
+          </div>
+        </div>
+        <ol className="scrollbar-hidden flex snap-x scroll-px-3 gap-3 overflow-x-auto px-3 pt-2 pb-3">
+          {pack.rounds.map((round, index) => {
+            const current = round.id === selected?.id;
+            return (
+              <li key={round.id} id={`thumb-${round.id}`} className="shrink-0 snap-start">
+                <button
+                  type="button"
+                  className="group grid w-thumb content-start gap-1 rounded-lg text-left outline-none"
+                  aria-current={current ? 'true' : undefined}
+                  aria-label={`Image ${index + 1}: ${round.answer || 'no answer yet'}`}
+                  onClick={() => setSelectedId(round.id)}
+                >
+                  <BlobImage
+                    className="size-thumb rounded-lg border object-cover ring-offset-2 ring-offset-background transition-shadow group-hover:ring-2 group-hover:ring-ring/50 group-focus-visible:ring-2 group-focus-visible:ring-ring group-aria-current:ring-2 group-aria-current:ring-primary"
+                    blob={round.image}
+                    alt=""
+                  />
+                  <span className="text-center text-xs wrap-break-word text-muted-foreground group-aria-current:text-foreground">
+                    {round.answer || 'No answer yet'}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          <li className="shrink-0 snap-start">
+            <Button
+              variant="outline"
+              type="button"
+              className="h-thumb w-thumb flex-col border-dashed"
+              onClick={() => fileInput.current?.click()}
+            >
+              <PlusIcon />
+              Add image
+            </Button>
+            <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFileChosen} />
+          </li>
+          <li className="shrink-0 snap-start">
+            <Button
+              variant="outline"
+              type="button"
+              className="h-thumb w-thumb flex-col border-dashed whitespace-normal"
+              onClick={() => setSearching(true)}
+            >
+              <GlobeIcon />
+              From the internet
+            </Button>
+          </li>
+        </ol>
+      </div>
+
+      {selected && (
+        <Card>
+          {/* Keyed by image, so the fields never carry over from the one edited before. */}
+          <CardContent key={selected.id} className="grid gap-4">
+            <BlobImage
+              className="aspect-square w-full max-w-56 justify-self-center rounded-lg border object-cover"
+              blob={selected.image}
+              alt=""
+            />
+            <Button
+              variant="outline"
+              type="button"
+              className="justify-self-center"
+              onClick={() => adjustRound(selected)}
+            >
+              Adjust image
+            </Button>
+            <div className="grid gap-2">
+              <Label htmlFor={`${selected.id}-answer`}>Answer</Label>
+              <Input
+                autoComplete="off"
+                id={`${selected.id}-answer`}
+                value={selected.answer}
+                onChange={(event) => updateRound(selected.id, { answer: event.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor={`${selected.id}-description`}>Description</Label>
+              <Textarea
+                autoComplete="off"
+                id={`${selected.id}-description`}
+                rows={3}
+                value={selected.description}
+                onChange={(event) => updateRound(selected.id, { description: event.target.value })}
+              />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="outline"
+                type="button"
+                disabled={selectedIndex === 0}
+                onClick={() => moveRound(selectedIndex, -1)}
+              >
+                Move earlier
+              </Button>
+              <Button
+                variant="outline"
+                type="button"
+                disabled={selectedIndex === lastIndex}
+                onClick={() => moveRound(selectedIndex, 1)}
+              >
+                Move later
+              </Button>
+              <Button
+                variant="destructive"
+                type="button"
+                onClick={() => removeRound(selectedIndex)}
+              >
+                Remove
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {searching && (
+        <InternetImageDialog
+          initialQuery={selected ? '' : category}
+          onCancel={() => setSearching(false)}
+          onPicked={(picture) => {
+            setSearching(false);
+            void cropNew(picture);
+          }}
+        />
+      )}
+
+      {cropping && (
+        <Suspense fallback={null}>
+          <CropDialog
+            key={cropping.url}
+            source={cropping.url}
+            gridSize={gridSize}
+            initialArea={cropping.initialArea}
+            note={cropping.note}
+            confirmLabel={cropping.roundId ? 'Save' : 'Add image'}
+            onCancel={closeCrop}
+            onDone={onCropped}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+}

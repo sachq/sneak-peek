@@ -1,0 +1,351 @@
+.page {
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-base);
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: var(--line) solid var(--color-line);
+  background: var(--color-bar);
+  backdrop-filter: saturate(180%) blur(var(--blur-bar));
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--content-width);
+  height: var(--bar-height);
+  margin: 0 auto;
+  padding: 0 var(--space-2);
+  font-size: var(--text-small);
+}
+
+.nav a {
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: color var(--duration-short) var(--ease-out);
+}
+
+.nav a:hover,
+.nav a[aria-current='page'] {
+  color: var(--color-text);
+}
+
+.nav .brand {
+  margin-right: auto;
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+}
+
+.content {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-2);
+}
+
+.headline {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.cardTitle {
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.form > .card {
+  width: 100%;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.link {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* Fields */
+.field {
+  display: grid;
+  gap: var(--space-0);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.input {
+  width: 100%;
+  padding: var(--space-1);
+  border: var(--line) solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  transition: border-color var(--duration-short) var(--ease-out);
+}
+
+.input:focus-visible {
+  border-color: var(--color-accent);
+  outline: var(--line) solid var(--color-accent);
+}
+
+.input:disabled {
+  opacity: var(--opacity-disabled);
+}
+
+.textarea {
+  composes: input;
+  display: block;
+  resize: vertical;
+}
+
+.titleInput {
+  composes: input;
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-strong);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+}
+
+.option input {
+  flex: none;
+  accent-color: var(--color-accent);
+}
+
+.option:has(input:disabled) {
+  cursor: default;
+}
+
+.option:has(input:disabled) .optionTitle {
+  opacity: var(--opacity-disabled);
+}
+
+.optionText {
+  display: grid;
+}
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.setting .input {
+  width: auto;
+}
+
+.segments {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Buttons */
+.button {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity var(--duration-short) var(--ease-out);
+}
+
+.button:hover:enabled,
+a.button:hover {
+  opacity: var(--opacity-hover);
+}
+
+.button:focus-visible {
+  outline: var(--focus-ring) solid var(--color-accent);
+  outline-offset: var(--line);
+}
+
+.button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.primary {
+  composes: button;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.danger {
+  composes: button;
+  color: var(--color-danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* Lists of packs and of images */
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.packRow {
+  composes: card;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.packName {
+  color: var(--color-text);
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+  text-decoration: none;
+}
+
+.packName:hover {
+  color: var(--color-accent);
+}
+
+.round {
+  composes: card;
+  grid-template-columns: auto auto 1fr;
+  align-items: start;
+}
+
+.roundNumber {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.thumb {
+  width: var(--thumb-size);
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  object-fit: cover;
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* Crop dialog */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: var(--space-2);
+  background: var(--color-overlay);
+}
+
+.dialog {
+  composes: card;
+  /* The crop area sets the width; longer text wraps instead of widening the dialog. */
+  width: min-content;
+}
+
+.cropArea {
+  position: relative;
+  width: var(--crop-size);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+}
+
+.guides {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(var(--grid-size), 1fr) / repeat(var(--grid-size), 1fr);
+  /* Dragging and zooming must still reach the picture underneath. */
+  pointer-events: none;
+}
+
+/* One cell per tile, so the lines fall where the tile edges will be in the game. */
+.guides span {
+  box-shadow: 0 0 0 calc(var(--line) / 2) var(--color-crop-guide);
+}
+
+.zoom {
+  accent-color: var(--color-accent);
+}
+
+@media (max-width: 34rem) {
+  .round {
+    grid-template-columns: auto 1fr;
+  }
+
+  .round .fields {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,0 +1,97 @@
+import {
+  CloudAlertIcon,
+  CloudIcon,
+  CloudOffIcon,
+  MoonIcon,
+  RefreshCwIcon,
+  SunIcon,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import logo from '../assets/logo.png';
+import { useSync } from '../hooks/useSync';
+import { useTheme } from '../hooks/useTheme';
+
+const LINKS = [
+  { section: '', label: 'Play' },
+  { section: 'packs', label: 'Packs' },
+  { section: 'settings', label: 'Settings' },
+  // Opens in its own tab, so it can sit on the laptop while the game is on the TV.
+  { section: 'answers', label: 'Answers', newTab: true },
+];
+
+export function AdminLayout({ section, children }: { section: string; children: ReactNode }) {
+  const [theme, toggleTheme] = useTheme();
+  const otherTheme = theme === 'dark' ? 'light' : 'dark';
+  const sync = useSync();
+  const syncLabel = {
+    idle: 'Packs are synced',
+    syncing: 'Syncing packs',
+    offline: 'Offline: packs will sync later',
+    error: 'Sync did not finish',
+  }[sync.status];
+  const SyncIcon = {
+    idle: CloudIcon,
+    syncing: RefreshCwIcon,
+    offline: CloudOffIcon,
+    error: CloudAlertIcon,
+  }[sync.status];
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-10 border-b bg-background">
+        <nav className="mx-auto flex h-14 max-w-3xl items-center gap-1 px-4">
+          <a className="mr-auto" href="#/">
+            <img className="h-7 w-auto" src={logo} alt="Sneak Peek" width={912} height={160} />
+          </a>
+          {LINKS.map((link) => {
+            const current = link.section === section;
+            return (
+              <Button
+                key={link.section}
+                asChild
+                size="sm"
+                variant={current ? 'secondary' : 'ghost'}
+              >
+                <a
+                  href={`#/${link.section}`}
+                  aria-current={current ? 'page' : undefined}
+                  target={link.newTab && !current ? '_blank' : undefined}
+                  rel={link.newTab ? 'noreferrer' : undefined}
+                >
+                  {link.label}
+                </a>
+              </Button>
+            );
+          })}
+          {/* Only while signed in; leads to the account card. */}
+          {sync.email && (
+            <Button asChild variant="ghost" size="icon-sm">
+              <a href="#/settings" aria-label={syncLabel} title={syncLabel}>
+                <SyncIcon
+                  className={
+                    sync.status === 'syncing'
+                      ? 'animate-spin motion-reduce:animate-none'
+                      : sync.status === 'error'
+                        ? 'text-destructive'
+                        : undefined
+                  }
+                />
+              </a>
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            type="button"
+            aria-label={`Switch to ${otherTheme} mode`}
+            title={`Switch to ${otherTheme} mode`}
+            onClick={toggleTheme}
+          >
+            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+          </Button>
+        </nav>
+      </header>
+      <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">{children}</main>
+    </div>
+  );
+}
