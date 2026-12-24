@@ -1,0 +1,131 @@
+.board {
+  position: relative;
+  width: var(--board-size);
+  aspect-ratio: 1;
+}
+
+.image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-board);
+}
+
+/* The whole picture, shown at the reveal. Its backdrop fills the bars left
+   beside a picture that is not square. */
+.full,
+.fullLoading {
+  position: absolute;
+  /* A line wider than the board, so the cropped image never shows at its rounded corners. */
+  inset: calc(-1 * var(--line));
+  overflow: hidden;
+  border-radius: var(--radius-board);
+  background: var(--color-bg);
+}
+
+/* Kept out of sight until the picture's size is known. */
+.fullLoading {
+  visibility: hidden;
+}
+
+.fullImage {
+  position: absolute;
+  left: var(--to-left);
+  top: var(--to-top);
+  width: var(--to-width);
+  height: var(--to-height);
+}
+
+/* Waits for the covered tiles to flip away, then pulls back from the square. */
+.full .fullImage {
+  animation: zoom-out var(--duration-zoom) var(--ease-in-out) backwards;
+  animation-delay: calc(var(--covered) * var(--stagger) + var(--duration-reveal));
+}
+
+@keyframes zoom-out {
+  from {
+    left: var(--from-left);
+    top: var(--from-top);
+    width: var(--from-width);
+    height: var(--from-height);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .full .fullImage {
+    animation: none;
+  }
+}
+
+.grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(var(--grid-size), 1fr) / repeat(var(--grid-size), 1fr);
+  perspective: var(--perspective);
+}
+
+/* The cell is opaque to its edges, so the image never shows around a rounded tile.
+   The negative margin makes cells overlap each other and the board's edge, which
+   stops the image bleeding through sub-pixel seams. */
+.cell {
+  min-width: 0;
+  min-height: 0;
+  margin: calc(-1 * var(--line));
+  padding: var(--tile-inset);
+  border: 0;
+  background: var(--color-bg);
+  transition:
+    opacity var(--duration-reveal) var(--ease-out),
+    transform var(--duration-reveal) var(--ease-out),
+    visibility var(--duration-reveal);
+}
+
+.hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: rotateY(90deg);
+}
+
+/* At the reveal, the tiles still covered flip away one after another. */
+.staggered {
+  transition-delay: calc(var(--order) * var(--stagger));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell {
+    transition: none;
+  }
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-tile);
+  background: var(--color-surface);
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  transition: background var(--duration-short) var(--ease-out);
+}
+
+.cell:enabled {
+  cursor: pointer;
+}
+
+.cell:enabled:hover .tile {
+  background: var(--color-surface-hover);
+}
+
+.cell:focus-visible .tile {
+  box-shadow: inset 0 0 0 var(--focus-ring) var(--color-text);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .board {
+    width: var(--board-size-narrow);
+  }
+}
