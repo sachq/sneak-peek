@@ -66,7 +66,7 @@ export function SetupScreen({ settings, onChange, onStart }: SetupScreenProps) {
           </CardHeader>
           <CardContent>
             <Button asChild>
-              <a href="#/packs">Create a pack</a>
+              <a href="/packs">Create a pack</a>
             </Button>
           </CardContent>
         </Card>

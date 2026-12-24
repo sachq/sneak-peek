@@ -6,7 +6,7 @@ import { pauseSync } from './data/sync/run';
 import { settingsReplaced } from './data/sync/signal';
 import type { Pack } from './data/types';
 import type { GameState, Settings } from './game/types';
-import { useHashRoute } from './hooks/useHashRoute';
+import { useRoute } from './hooks/useRoute';
 import { AdminLayout } from './screens/AdminLayout';
 import { AnswersScreen } from './screens/AnswersScreen';
 import { Game } from './screens/Game';
@@ -22,7 +22,7 @@ interface ActiveGame {
 }
 
 export function App() {
-  const route = useHashRoute();
+  const route = useRoute();
   const [settings, setSettings] = useState(loadSettings);
   const [game, setGame] = useState<ActiveGame | null>(null);
   const [section = '', packId] = route.split('/');

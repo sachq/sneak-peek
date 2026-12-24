@@ -238,7 +238,8 @@ export async function sendSignInLink(email: string): Promise<string | null> {
     const client = await getClient();
     const { error } = await client.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+      // The home page: the one address the Supabase project allows links to return to.
+      options: { emailRedirectTo: `${window.location.origin}/` },
     });
     return error ? error.message : null;
   } catch {

@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org): a major number for changes that break saved packs or settings, a minor number for new features, a patch number for fixes. Each release is tagged `vX.Y.Z`.
 
+## Unreleased
+
+- The header shows only the logo mark on small screens
+- Link preview tags and a share image
+- Pages have plain addresses such as `/packs` in place of `/#/packs`; old addresses still open
+
 ## 1.0.0 - 2026-12-24
 
 First release.

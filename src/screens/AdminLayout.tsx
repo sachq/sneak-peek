@@ -40,7 +40,7 @@ export function AdminLayout({ section, children }: { section: string; children: 
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-10 border-b bg-background">
         <nav className="mx-auto flex h-14 max-w-3xl items-center gap-1 px-4">
-          <a className="mr-auto shrink-0" href="#/">
+          <a className="mr-auto shrink-0" href="/">
             {/* Small screens have no room for the name, so they get the mark alone. */}
             <img
               className="size-7 sm:hidden"
@@ -67,7 +67,7 @@ export function AdminLayout({ section, children }: { section: string; children: 
                 variant={current ? 'secondary' : 'ghost'}
               >
                 <a
-                  href={`#/${link.section}`}
+                  href={`/${link.section}`}
                   aria-current={current ? 'page' : undefined}
                   target={link.newTab && !current ? '_blank' : undefined}
                   rel={link.newTab ? 'noreferrer' : undefined}
@@ -80,7 +80,7 @@ export function AdminLayout({ section, children }: { section: string; children: 
           {/* Only while signed in; leads to the account card. */}
           {sync.email && (
             <Button asChild variant="ghost" size="icon-sm">
-              <a href="#/settings" aria-label={syncLabel} title={syncLabel}>
+              <a href="/settings" aria-label={syncLabel} title={syncLabel}>
                 <SyncIcon
                   className={
                     sync.status === 'syncing'

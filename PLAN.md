@@ -58,7 +58,7 @@ Round end:
 
 | Concern | Choice | Reason |
 | --- | --- | --- |
-| Framework | Vite + React + TypeScript | Small single-page app, no routing or server needs |
+| Framework | Vite + React + TypeScript | Small single-page app with no server needs. Pages have plain addresses (`/packs`, `/packs/<id>`, `/settings`, `/answers`) read by one small hook, with no routing library; the host must answer every address with `index.html`, and the site sits at the root of its domain |
 | Game state | One `useReducer` | The game is a small state machine; no state library |
 | Pack storage | Dexie (IndexedDB) | Images are blobs; localStorage is too small |
 | Settings and game in progress | localStorage | Small JSON; a refresh restores the board |

@@ -8,6 +8,7 @@ import { exportPack, importPack, PackFileError, packFileName } from '../data/pac
 import { imageCount, newPack, UNTITLED_PACK } from '../data/packs';
 import { packsReplaced } from '../data/sync/signal';
 import type { Pack } from '../data/types';
+import { navigate } from '../hooks/useRoute';
 
 export function PackList() {
   const [packs, setPacks] = useState<Pack[] | null>(null);
@@ -30,7 +31,7 @@ export function PackList() {
   const create = async () => {
     const pack = newPack();
     await savePack(pack);
-    window.location.hash = `#/packs/${pack.id}`;
+    navigate(`/packs/${pack.id}`);
   };
 
   const remove = async (id: string) => {
@@ -113,7 +114,7 @@ export function PackList() {
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <a
                     className="text-base font-medium underline-offset-4 hover:underline"
-                    href={`#/packs/${pack.id}`}
+                    href={`/packs/${pack.id}`}
                   >
                     {pack.name || UNTITLED_PACK}
                   </a>
@@ -136,7 +137,7 @@ export function PackList() {
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     <Button asChild variant="outline">
-                      <a href={`#/packs/${pack.id}`}>Edit</a>
+                      <a href={`/packs/${pack.id}`}>Edit</a>
                     </Button>
                     <Button variant="outline" type="button" onClick={() => void download(pack)}>
                       Export

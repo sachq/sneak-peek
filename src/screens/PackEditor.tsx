@@ -125,7 +125,7 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
       <>
         <h1 className="text-3xl font-semibold tracking-tight">Pack not found</h1>
         <Button asChild variant="link" className="self-start px-0">
-          <a href="#/packs">Back to packs</a>
+          <a href="/packs">Back to packs</a>
         </Button>
       </>
     );
@@ -283,7 +283,7 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
   return (
     <>
       <Button asChild variant="link" className="self-start px-0">
-        <a href="#/packs">← All packs</a>
+        <a href="/packs">← All packs</a>
       </Button>
       <div className="grid gap-2">
         <Label htmlFor="pack-name">Pack name</Label>
@@ -340,7 +340,7 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
           {aiLocked ? (
             <>
               Locked: you need an Anthropic API key to generate images with AI. Add it in{' '}
-              <a className="underline underline-offset-4" href="#/settings">
+              <a className="underline underline-offset-4" href="/settings">
                 Settings
               </a>
               .

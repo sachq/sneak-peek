@@ -13,7 +13,7 @@ export function getClient(): Promise<SupabaseClient> {
   if (!URL || !KEY) return Promise.reject(new Error('Sync is not set up'));
   client ??= import('@supabase/supabase-js').then(({ createClient }) =>
     createClient(URL, KEY, {
-      // The sign-in link comes back as ?code=..., which leaves the #/ routes alone.
+      // The sign-in link comes back to the home page as ?code=...
       auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true },
     }),
   );
