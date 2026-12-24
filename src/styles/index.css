@@ -1,0 +1,238 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* Fonts are bundled with the app, so it works offline: no request to a font service. */
+@import "@fontsource-variable/montserrat/wght.css";
+@import "@fontsource-variable/montserrat/wght-italic.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Montserrat Variable', sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+    }
+  html {
+    @apply font-sans;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Sneak Peek's own design values. Everything above is the shadcn theme; the
+   screens use only these and the theme's utilities, never raw values.
+   --------------------------------------------------------------------------- */
+
+@theme {
+  /* Team colours, the only strong colours on the play screen. One per possible team. */
+  --color-team-a: oklch(0.71 0.16 250);
+  --color-team-b: oklch(0.79 0.15 65);
+  --color-team-c: oklch(0.78 0.17 150);
+  --color-team-d: oklch(0.72 0.19 350);
+  --color-team-e: oklch(0.72 0.16 300);
+  --color-team-f: oklch(0.88 0.16 100);
+  /* Guidelines drawn over the picture in the crop tool */
+  --color-crop-guide: oklch(1 0 0 / 70%);
+
+  /* Play-screen type, sized from the screen so it reads on a TV */
+  --text-tv-hint: max(0.8rem, 1.8vmin);
+  /* Supporting text under a title, between hint and body */
+  --text-tv-note: max(0.9rem, 2.1vmin);
+  --text-tv-body: max(1rem, 2.6vmin);
+  --text-tv-title: max(1.5rem, 5vmin);
+  --text-tv-title--line-height: 1.1;
+  --text-tv-score: max(3rem, 14vmin);
+  --text-tv-score--line-height: 1.1;
+
+  /* Sizes: usable as w-*, h-*, size-*, min-h-* and gap-* */
+  --spacing-board: min(56vh, 52vw);
+  --spacing-board-narrow: min(48vh, 90vw);
+  /* Widest a line of reveal text runs: half the screen */
+  --spacing-half-screen: 50vw;
+  --spacing-status: 14vh;
+  --spacing-status-gap: max(0.5rem, 1.2vmin);
+  /* Clear space between the team on turn and the board */
+  --spacing-header-gap: max(0.75rem, 2vmin);
+  --spacing-crop: min(60vh, 80vw);
+  --spacing-thumb: 6rem;
+
+  --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-zoom: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root {
+  /* Timing of the reveal: each covered tile waits one stagger longer than the last */
+  --stagger: 60ms;
+  --duration-reveal: 500ms;
+  --duration-zoom: 1200ms;
+}
+
+/* Scrolls as usual but shows no scrollbar */
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A covered tile's turn in the reveal; the element sets --order. */
+@utility tile-stagger {
+  transition-delay: calc(var(--order) * var(--stagger));
+}
+
+/* The answer waits for the last tile to flip away; the element sets --covered. */
+@utility animate-answer {
+  animation: answer-appear var(--duration-reveal) var(--ease-reveal) backwards;
+  animation-delay: calc(var(--covered) * var(--stagger));
+}
+
+/* Pulls back from the cropped square to the whole picture once the tiles are gone.
+   The element sets --covered and the --from-* frame; its resting place is the --to-* frame. */
+@utility animate-zoom-out {
+  animation: zoom-out var(--duration-zoom) var(--ease-zoom) backwards;
+  animation-delay: calc(var(--covered) * var(--stagger) + var(--duration-reveal));
+}
+
+/* At the reveal, moves the board and the text under it so that the whole picture and
+   its text sit in the middle of the screen as one block, in step with the zoom.
+   The element sets --lift (how far up to move) and --covered. */
+@utility lift-to-centre {
+  translate: 0 calc(var(--lift) * -1);
+  transition: translate var(--duration-zoom) var(--ease-zoom);
+  transition-delay: calc(var(--covered) * var(--stagger) + var(--duration-reveal));
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@keyframes answer-appear {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--spacing) * 2));
+  }
+}
+
+@keyframes zoom-out {
+  from {
+    left: var(--from-left);
+    top: var(--from-top);
+    width: var(--from-width);
+    height: var(--from-height);
+  }
+}
