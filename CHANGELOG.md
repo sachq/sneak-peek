@@ -1,0 +1,13 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org): a major number for changes that break saved packs or settings, a minor number for new features, a patch number for fixes. Each release is tagged `vX.Y.Z`.
+
+## 1.0.0 - 2026-12-24
+
+First release.
+
+- Tile-reveal game for two to six teams on 5x5 or 3x3 boards, with one timer per image
+- Pack editor with cropping, and pack export and import
+- Images from Wikimedia Commons, Openverse or a pasted picture address
+- Packs filled by AI with the host's own Anthropic API key
+- Optional sign-in and sync of the host's own packs and settings through Supabase
