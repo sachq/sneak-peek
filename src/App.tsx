@@ -12,6 +12,7 @@ import { useRoute } from './hooks/useRoute';
 import { AdminLayout } from './screens/AdminLayout';
 import { AnswersScreen } from './screens/AnswersScreen';
 import { Game } from './screens/Game';
+import { HowToPlayScreen } from './screens/HowToPlayScreen';
 import { PackEditor } from './screens/PackEditor';
 import { PackList } from './screens/PackList';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -98,6 +99,8 @@ export function App() {
     );
   } else if (section === 'answers') {
     page = <AnswersScreen />;
+  } else if (section === 'how-to-play') {
+    page = <HowToPlayScreen />;
   } else if (section === 'settings') {
     page = <SettingsScreen settings={settings} onChange={updateSettings} />;
   } else {

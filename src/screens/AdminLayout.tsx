@@ -2,6 +2,7 @@ import {
   CloudAlertIcon,
   CloudIcon,
   CloudOffIcon,
+  HelpCircleIcon,
   MoonIcon,
   RefreshCwIcon,
   SunIcon,
@@ -39,7 +40,8 @@ export function AdminLayout({ section, children }: { section: string; children: 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-10 border-b bg-background">
-        <nav className="mx-auto flex h-14 max-w-3xl items-center gap-1 px-4">
+        {/* Tighter on small screens, so every link fits on one row. */}
+        <nav className="mx-auto flex h-14 max-w-3xl items-center gap-0.5 px-2 sm:gap-1 sm:px-4">
           <a className="mr-auto shrink-0" href="/">
             {/* Small screens have no room for the name, so they get the mark alone. */}
             <img
@@ -64,6 +66,7 @@ export function AdminLayout({ section, children }: { section: string; children: 
                 key={link.section}
                 asChild
                 size="sm"
+                className="px-2 sm:px-2.5"
                 variant={current ? 'secondary' : 'ghost'}
               >
                 <a
@@ -77,9 +80,24 @@ export function AdminLayout({ section, children }: { section: string; children: 
               </Button>
             );
           })}
-          {/* Only while signed in; leads to the account card. */}
+          <Button
+            asChild
+            size="icon-sm"
+            variant={section === 'how-to-play' ? 'secondary' : 'ghost'}
+          >
+            <a
+              href="/how-to-play"
+              aria-label="How to play"
+              title="How to play"
+              aria-current={section === 'how-to-play' ? 'page' : undefined}
+            >
+              <HelpCircleIcon />
+            </a>
+          </Button>
+          {/* Only while signed in; leads to the account card. Small screens have no room
+              for it: the same state is on the Settings page. */}
           {sync.email && (
-            <Button asChild variant="ghost" size="icon-sm">
+            <Button asChild variant="ghost" size="icon-sm" className="hidden sm:inline-flex">
               <a href="/settings" aria-label={syncLabel} title={syncLabel}>
                 <SyncIcon
                   className={

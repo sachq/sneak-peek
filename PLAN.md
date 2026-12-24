@@ -195,6 +195,7 @@ Actions:
 | Pack editor | Light | Image upload, manual square crop (adjustable later: zoom and re-position), pack name and category, answer title, description, round order, export and import |
 | Settings | Light | Timer on or off and its duration, grid size, category hint, sound |
 | Game setup | Light | Pack choice, team names with add and remove (two to six teams), start button |
+| How to play | Light | The rules in short for the host: what to set up, a turn step by step, scoring, the timer and the host's keys. Reached from a help icon in the header |
 | Answers | Light | For a second tab off the TV, or the host's phone: each image's code, thumbnail, answer and description in playing order, with the current image marked |
 | Play | Dark | Board in the middle; the team on turn named above it; countdown top right; the image count and category hint centred in the menu row above the board; a score table of every team on the left under the menu, with the points just won shown beside the winning row; the image's answer code under the board; the space below is kept for notices and the answer |
 | Time up | Dark | Locked board with two choices: reveal or continue untimed |
