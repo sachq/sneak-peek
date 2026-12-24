@@ -10,6 +10,7 @@ import { imageCount, packProblem, UNTITLED_PACK } from '../data/packs';
 import { defaultTeamName } from '../data/settings';
 import { packsReplaced } from '../data/sync/signal';
 import type { Pack } from '../data/types';
+import { useSync } from '../hooks/useSync';
 import { teamsOf } from '../game/reducer';
 import { MAX_TEAMS, MIN_TEAMS, TEAM_IDS } from '../game/types';
 import type { Settings } from '../game/types';
@@ -22,6 +23,9 @@ interface SetupScreenProps {
 
 export function SetupScreen({ settings, onChange, onStart }: SetupScreenProps) {
   const [packs, setPacks] = useState<Pack[] | null>(null);
+  const sync = useSync();
+  // Signed in and still copying: an empty list may be about to fill.
+  const arriving = sync.email !== null && sync.status === 'syncing';
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,14 +65,20 @@ export function SetupScreen({ settings, onChange, onStart }: SetupScreenProps) {
       {packs.length === 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>No packs yet</CardTitle>
-            <CardDescription>A pack is a set of images to guess.</CardDescription>
+            <CardTitle>{arriving ? 'Getting your packs' : 'No packs yet'}</CardTitle>
+            <CardDescription aria-live="polite">
+              {arriving
+                ? 'Your packs are being copied from your account. They appear here as they arrive.'
+                : 'A pack is a set of images to guess.'}
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Button asChild>
-              <a href="/packs">Create a pack</a>
-            </Button>
-          </CardContent>
+          {!arriving && (
+            <CardContent>
+              <Button asChild>
+                <a href="/packs">Create a pack</a>
+              </Button>
+            </CardContent>
+          )}
         </Card>
       ) : (
         <form

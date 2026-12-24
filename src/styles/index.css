@@ -147,6 +147,10 @@
   --color-team-d: oklch(0.72 0.19 350);
   --color-team-e: oklch(0.72 0.16 300);
   --color-team-f: oklch(0.88 0.16 100);
+  /* Sync state, for the header icon and the progress bar: done, working, waiting */
+  --color-status-ok: oklch(0.7 0.17 150);
+  --color-status-busy: oklch(0.68 0.16 250);
+  --color-status-waiting: oklch(0.75 0.16 70);
   /* Guidelines drawn over the picture in the crop tool */
   --color-crop-guide: oklch(1 0 0 / 70%);
 

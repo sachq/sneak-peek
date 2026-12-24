@@ -25,8 +25,12 @@ export function AccountCard() {
   };
 
   let status = 'Not synced yet.';
-  if (sync.status === 'syncing') status = 'Syncing…';
-  else if (sync.status === 'offline') status = 'Offline. Sync will run when the internet is back.';
+  if (sync.status === 'syncing') {
+    status = sync.progress
+      ? `Syncing: pack ${Math.min(sync.progress.done + 1, sync.progress.total)} of ${sync.progress.total}…`
+      : 'Syncing…';
+  } else if (sync.status === 'offline')
+    status = 'Offline. Sync will run when the internet is back.';
   else if (sync.lastSynced) status = `Last synced ${TIME.format(sync.lastSynced)}.`;
 
   return (

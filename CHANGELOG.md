@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org): a major number for ch
 ## Unreleased
 
 - Sign-in is with Google; the emailed sign-in link is removed
+- Syncing is shown clearly: a coloured sync icon in the header, and a progress line while packs are copied, as on a first sign-in on a new device
+- The Answers link opens in the same tab
 - A How to play page, reached from a help icon in the header
 - The Answers page follows a game played on another device signed in to the same account
 - The header shows only the logo mark on small screens

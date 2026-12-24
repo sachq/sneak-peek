@@ -9,9 +9,13 @@ import { imageCount, newPack, UNTITLED_PACK } from '../data/packs';
 import { packsReplaced } from '../data/sync/signal';
 import type { Pack } from '../data/types';
 import { navigate } from '../hooks/useRoute';
+import { useSync } from '../hooks/useSync';
 
 export function PackList() {
   const [packs, setPacks] = useState<Pack[] | null>(null);
+  const sync = useSync();
+  // Signed in and still copying: an empty list may be about to fill.
+  const arriving = sync.email !== null && sync.status === 'syncing';
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -104,7 +108,11 @@ export function PackList() {
         </Alert>
       )}
       {packs.length === 0 && (
-        <p className="text-sm text-muted-foreground">No packs yet. Create one to add images.</p>
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {arriving
+            ? 'Getting your packs from your account…'
+            : 'No packs yet. Create one to add images.'}
+        </p>
       )}
       <ul className="flex flex-col gap-3">
         {packs.map((pack) => (

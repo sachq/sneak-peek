@@ -33,6 +33,8 @@ export interface SyncState {
   lastSynced: number | null;
   /** Why the last sync failed, when it did */
   problem: string | null;
+  /** How far the sync now running has got, in packs; null when it has nothing to copy */
+  progress: { done: number; total: number } | null;
 }
 
 /** How long to wait after an edit before syncing, so typing does not sync on every key */
@@ -47,7 +49,13 @@ function readLastSynced(): number | null {
   }
 }
 
-let state: SyncState = { email: null, status: 'idle', lastSynced: readLastSynced(), problem: null };
+let state: SyncState = {
+  email: null,
+  status: 'idle',
+  lastSynced: readLastSynced(),
+  problem: null,
+  progress: null,
+};
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<SyncState>): void {
@@ -88,6 +96,13 @@ async function syncOnce(): Promise<void> {
     markers,
     synced,
   );
+  // Told to the screens as it goes, so a first sync on a new device shows it is working.
+  const total =
+    plan.pull.length + plan.deleteLocal.length + plan.push.length + plan.deleteRemote.length;
+  let done = 0;
+  const step = () => set({ progress: { done: (done += 1), total } });
+  if (total > 0) set({ progress: { done, total } });
+
   const mine = new Map(local.map((pack) => [pack.id, pack]));
   const theirs = new Map(remote.map((pack) => [pack.id, pack]));
   const onServer = usedImages(remote);
@@ -102,7 +117,10 @@ async function syncOnce(): Promise<void> {
 
   for (const id of plan.pull) {
     const source = theirs.get(id);
-    if (!source) continue;
+    if (!source) {
+      step();
+      continue;
+    }
     // Pictures this browser already has are not fetched again.
     const have = new Map<string, Blob>();
     for (const round of mine.get(id)?.rounds ?? []) {
@@ -114,23 +132,30 @@ async function syncOnce(): Promise<void> {
       await putFromSync(pack);
       await remember(id, source.updatedAt);
       replaced.push(id);
+      // Each pack shows up in the lists as it arrives, not all at the end.
+      packsReplaced.emit([id]);
     }
+    step();
   }
   for (const id of plan.deleteLocal) {
     if (await unchanged(id)) {
       await removeFromSync(id);
       replaced.push(id);
     }
+    step();
   }
   for (const id of plan.push) {
     const pack = mine.get(id);
-    if (!pack) continue;
-    await pushPack(client, userId, pack, onServer);
-    await remember(id, pack.updatedAt ?? 0);
+    if (pack) {
+      await pushPack(client, userId, pack, onServer);
+      await remember(id, pack.updatedAt ?? 0);
+    }
+    step();
   }
   for (const id of plan.deleteRemote) {
     await removePack(client, id);
     await forgetDeleted(id);
+    step();
   }
   for (const id of plan.forget) await forgetDeleted(id);
 
@@ -177,7 +202,7 @@ export function syncNow(): void {
     return;
   }
   running = true;
-  set({ status: 'syncing', problem: null });
+  set({ status: 'syncing', problem: null, progress: null });
   syncOnce()
     .then(
       () => {
@@ -187,10 +212,11 @@ export function syncNow(): void {
         } catch {
           // Only the "last synced" line is lost.
         }
-        set({ status: 'idle', lastSynced });
+        set({ status: 'idle', lastSynced, progress: null });
       },
       (error: unknown) => {
         set({
+          progress: null,
           status: navigator.onLine ? 'error' : 'offline',
           problem: error instanceof Error ? error.message : 'Unknown error',
         });

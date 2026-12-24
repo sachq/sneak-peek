@@ -17,8 +17,7 @@ const LINKS = [
   { section: '', label: 'Play' },
   { section: 'packs', label: 'Packs' },
   { section: 'settings', label: 'Settings' },
-  // Opens in its own tab, so it can sit on the laptop while the game is on the TV.
-  { section: 'answers', label: 'Answers', newTab: true },
+  { section: 'answers', label: 'Answers' },
 ];
 
 export function AdminLayout({ section, children }: { section: string; children: ReactNode }) {
@@ -37,6 +36,14 @@ export function AdminLayout({ section, children }: { section: string; children: 
     offline: CloudOffIcon,
     error: CloudAlertIcon,
   }[sync.status];
+  // One colour for each state: done, working, waiting for the internet, failed.
+  const syncColour = {
+    idle: 'text-status-ok',
+    syncing: 'text-status-busy animate-spin motion-reduce:animate-none',
+    offline: 'text-status-waiting',
+    error: 'text-destructive',
+  }[sync.status];
+  const { progress } = sync;
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-10 border-b bg-background">
@@ -69,12 +76,7 @@ export function AdminLayout({ section, children }: { section: string; children: 
                 className="px-2 sm:px-2.5"
                 variant={current ? 'secondary' : 'ghost'}
               >
-                <a
-                  href={`/${link.section}`}
-                  aria-current={current ? 'page' : undefined}
-                  target={link.newTab && !current ? '_blank' : undefined}
-                  rel={link.newTab ? 'noreferrer' : undefined}
-                >
+                <a href={`/${link.section}`} aria-current={current ? 'page' : undefined}>
                   {link.label}
                 </a>
               </Button>
@@ -95,19 +97,11 @@ export function AdminLayout({ section, children }: { section: string; children: 
             </a>
           </Button>
           {/* Only while signed in; leads to the account card. Small screens have no room
-              for it: the same state is on the Settings page. */}
+              for it: there the line under the header says the same. */}
           {sync.email && (
             <Button asChild variant="ghost" size="icon-sm" className="hidden sm:inline-flex">
               <a href="/settings" aria-label={syncLabel} title={syncLabel}>
-                <SyncIcon
-                  className={
-                    sync.status === 'syncing'
-                      ? 'animate-spin motion-reduce:animate-none'
-                      : sync.status === 'error'
-                        ? 'text-destructive'
-                        : undefined
-                  }
-                />
+                <SyncIcon className={syncColour} />
               </a>
             </Button>
           )}
@@ -122,6 +116,36 @@ export function AdminLayout({ section, children }: { section: string; children: 
             {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
           </Button>
         </nav>
+        {/* A sync with packs to copy, such as the first one on a new device, says so on
+            every page. */}
+        {sync.email && sync.status === 'syncing' && progress && (
+          <div role="status" className="border-t bg-muted">
+            <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2 text-sm">
+              <RefreshCwIcon className="size-4 shrink-0 animate-spin text-status-busy motion-reduce:animate-none" />
+              <span className="shrink-0">
+                Syncing your packs: {Math.min(progress.done + 1, progress.total)} of{' '}
+                {progress.total}
+              </span>
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-border">
+                <div
+                  className="h-full bg-status-busy transition-[width]"
+                  style={{ width: `${(progress.done / progress.total) * 100}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+        {/* Small screens have no sync icon, so trouble is spelled out here. */}
+        {sync.email && (sync.status === 'offline' || sync.status === 'error') && (
+          <a
+            href="/settings"
+            role="status"
+            className="flex items-center justify-center gap-2 border-t bg-muted px-4 py-2 text-sm sm:hidden"
+          >
+            <SyncIcon className={`size-4 shrink-0 ${syncColour}`} />
+            {syncLabel}
+          </a>
+        )}
       </header>
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">{children}</main>
     </div>
