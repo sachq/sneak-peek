@@ -15,11 +15,12 @@ In the first version:
 - Adding an image from the internet in the pack editor: a search of Wikimedia Commons or Openverse, or a pasted picture address. Openverse results are not filtered
 - Filling a pack with AI from its category and an optional note from the host on what they want: Claude writes the answers and descriptions, and each picture comes from Wikipedia or Wikimedia Commons. It uses the host's own Anthropic API key, entered in Settings and kept in that browser
 - Optional sign-in by email link, with the host's own packs and settings synced through a Supabase project. Without an account, or in a build with no Supabase project, the app works as before
+- The Answers page on another device: signed in to the same account, the host's phone or tablet lists the answers and follows the game being played on the laptop
 
 Out of scope (do not build):
 
 - AI-drawn images
-- Any network use while a game is being played, or outside the pack editor's two online features and sync: setting up and playing a game work offline
+- Any network use outside the pack editor's two online features and sync. Setting up and playing a game work offline; the only thing a game sends, and only when the host is signed in and online, is where it has got to (see Sync)
 - Sharing or publishing packs between accounts
 - A server of our own, or keeping the AI key on a server
 - Players on their own phones
@@ -66,7 +67,7 @@ Round end:
 | Cropping | `react-easy-crop` | Manual square crop in the pack editor |
 | Styling | Tailwind CSS + shadcn/ui | Ready-made accessible components; one theme file gives the light and dark themes |
 | Tests | Vitest, reducer only | All the rules live in the reducer |
-| Sync (optional) | Supabase: email-link sign-in, Postgres, file storage | Hosted, so there is no server to run; the browser talks to it directly |
+| Sync (optional) | Supabase: email-link sign-in, Postgres, file storage, Realtime | Hosted, so there is no server to run; the browser talks to it directly |
 | Hosting | Static build, run locally | No dependency on the venue's Wi-Fi |
 
 Browser storage belongs to one browser on one machine. Moving a pack to another laptop requires the export file, or signing in on both.
@@ -80,8 +81,9 @@ The copy in the browser is the working copy: every screen reads and writes it, a
 - A pack is a row in `packs`, and each of its images is a row in `rounds` that points to it (one pack, many rounds, in `position` order). A pack and its rounds are saved together by the database function `save_pack`, so a pack is never left half-written.
 - Pictures are stored once each, named by their SHA-256, in a private bucket with one folder per account.
 - Row-level security lets an account reach only its own rows and files.
-- Sync runs on sign-in, when the app opens, a few seconds after a change, when the connection comes back, and from "Sync now". It waits while a game is being played.
-- Not synced: the Anthropic API key, the game in progress and the light or dark choice.
+- Sync runs on sign-in, when the app opens, a few seconds after a change, when the connection comes back, and from "Sync now". Pack and settings sync waits while a game is being played.
+- Live position: while the host is signed in and online, the device playing a game saves where it has got to in the one-row-per-account table `live_games`: the pack, when that pack was last saved, the playing order, the image now in play and whether the game is over. It is sent when the image changes, not for each tile or score, and an empty row is sent when the game ends. It is best effort: the game never waits for it, and signed out or offline nothing is sent. The Answers page on another device signed in to the same account watches that row through Supabase Realtime. A row not updated for a day is ignored. The checks are pure functions in `src/data/sync/live.ts`, covered by tests.
+- Not synced: the Anthropic API key, the light or dark choice, and the game in progress beyond the live position above (no tiles, scores or timer).
 - The decisions are a pure function, `planSync` in `src/data/sync/plan.ts`, covered by tests.
 
 Setting it up (once, by the owner of the build):
@@ -145,7 +147,7 @@ interface GameState {
 ```
 
 - Random order: every game plays the pack's images in a fresh random order. The shuffle happens outside the reducer, which stays free of randomness, and is passed in with `START_GAME`. The order set in the pack editor is only how the editor lists them.
-- Answer codes: each image has a short code derived from its id, shown on the play screen. The Answers page, opened in a second tab kept off the TV, lists every code with its answer in playing order and follows the game in progress.
+- Answer codes: each image has a short code derived from its id, shown on the play screen. The Answers page, opened in a second tab kept off the TV or on another device signed in to the same account, lists every code with its answer in playing order and follows the game in progress. A game in the same browser is followed from its saved copy, with no network. If the other device's copy of the pack is older than the one being played, the page says so.
 - Settings snapshot: the game copies the settings at start, so a change made mid-game applies only to the next game.
 - Deadline, not a counter: remaining time is computed from the clock, so a refresh or a throttled tab cannot corrupt it.
 - Grid size and scoring: points scale with the grid (maximum 8 on 3x3, 24 on 5x5), so the grid stays fixed for a whole game.
@@ -193,7 +195,7 @@ Actions:
 | Pack editor | Light | Image upload, manual square crop (adjustable later: zoom and re-position), pack name and category, answer title, description, round order, export and import |
 | Settings | Light | Timer on or off and its duration, grid size, category hint, sound |
 | Game setup | Light | Pack choice, team names with add and remove (two to six teams), start button |
-| Answers | Light | For a second tab off the TV: each image's code, thumbnail, answer and description in playing order, with the current image marked |
+| Answers | Light | For a second tab off the TV, or the host's phone: each image's code, thumbnail, answer and description in playing order, with the current image marked |
 | Play | Dark | Board in the middle; the team on turn named above it; countdown top right; the image count and category hint centred in the menu row above the board; a score table of every team on the left under the menu, with the points just won shown beside the winning row; the image's answer code under the board; the space below is kept for notices and the answer |
 | Time up | Dark | Locked board with two choices: reveal or continue untimed |
 | Round reveal | Dark | Tile animation, zoom out from the cropped square to the whole picture, answer title, description, points awarded |

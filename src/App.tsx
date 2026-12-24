@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { getPack } from './data/db';
 import { clearGame, loadGame } from './data/savedGame';
 import { gameSettings, loadSettings, saveSettings } from './data/settings';
+import { liveOf } from './data/sync/live';
+import { publishLive } from './data/sync/liveRemote';
 import { pauseSync } from './data/sync/run';
 import { settingsReplaced } from './data/sync/signal';
 import type { Pack } from './data/types';
@@ -54,7 +56,8 @@ export function App() {
   // Settings changed on another device arrive through sync.
   useEffect(() => settingsReplaced.on(() => setSettings(loadSettings())), []);
 
-  // Sync waits while a game is on, so playing never uses the network.
+  // Pack sync waits while a game is on. The one thing a game sends is where it has got
+  // to, so the Answers page on the host's other devices can follow it.
   const playing = game !== null && !watching;
   useEffect(() => {
     pauseSync(playing);
@@ -73,11 +76,13 @@ export function App() {
         {...game}
         // The play screen is taken down while this tab shows the Answers page. Keeping
         // the latest state here brings the game back where it was, not where it began.
-        onStateChange={(state) =>
-          setGame((current) => (current ? { ...current, savedState: state } : current))
-        }
+        onStateChange={(state) => {
+          setGame((current) => (current ? { ...current, savedState: state } : current));
+          publishLive(liveOf(state, game.pack.updatedAt));
+        }}
         onExit={() => {
           clearGame();
+          publishLive(null);
           setGame(null);
         }}
       />

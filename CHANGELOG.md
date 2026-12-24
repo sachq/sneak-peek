@@ -4,6 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org): a major number for ch
 
 ## Unreleased
 
+- The Answers page follows a game played on another device signed in to the same account
 - The header shows only the logo mark on small screens
 - Link preview tags and a share image
 - Pages have plain addresses such as `/packs` in place of `/#/packs`; old addresses still open
