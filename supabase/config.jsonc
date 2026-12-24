@@ -1,0 +1,16 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Reference: https://supabase.com/docs/guides/local-development/cli/config
+  //
+  // Only what Sneak Peek needs is declared here. `supabase config push` changes just the
+  // properties this file declares, so everything else on the hosted project keeps the
+  // value set in the dashboard. Run `supabase config diff` before every push.
+  "project_id": "sneak-peak",
+
+  "auth": {
+    // Where sign-in links send the host back to. Add the address of every place the app
+    // is served from.
+    "site_url": "http://localhost:5173",
+    "additional_redirect_urls": ["http://localhost:5173", "http://127.0.0.1:5173"]
+  }
+}
