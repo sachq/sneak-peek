@@ -267,7 +267,9 @@ export async function signInWithGoogle(): Promise<string | null> {
     const client = await getClient();
     const { error } = await client.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/` },
+      // No trailing slash: Supabase returns here only if the address matches its allowed
+      // list exactly, and otherwise falls back to the hosted site.
+      options: { redirectTo: window.location.origin },
     });
     return error ? error.message : null;
   } catch {
