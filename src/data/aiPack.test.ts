@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerKey, IDEA_COUNTS, ideaRequest, MAX_INSTRUCTIONS, parseIdeas } from './aiPack';
-import { centreSquare, isBigEnough, maxZoomFor } from './image';
+import { centreSquare, isBigEnough, portraitSquare } from './image';
 
 describe('parseIdeas', () => {
   const idea = (answer: string) => ({
@@ -14,7 +14,26 @@ describe('parseIdeas', () => {
       images: [{ answer: ' Jaws ', description: ' A shark. ', wikipediaTitle: ' Jaws (film) ' }],
     };
     expect(parseIdeas(value, 5)).toEqual([
-      { answer: 'Jaws', description: 'A shark.', wikipediaTitle: 'Jaws (film)' },
+      { answer: 'Jaws', description: 'A shark.', wikipediaTitle: 'Jaws (film)', kind: 'other' },
+    ]);
+  });
+
+  it('keeps what kind of thing an answer is, and calls anything unknown "other"', () => {
+    const value = {
+      images: [
+        { ...idea('Tom Hanks'), kind: 'person' },
+        { ...idea('Jaws'), kind: 'film' },
+        { ...idea('Lost'), kind: 'tv' },
+        { ...idea('Paris'), kind: 'city' },
+        idea('Tiger'),
+      ],
+    };
+    expect(parseIdeas(value, 5).map((item) => item.kind)).toEqual([
+      'person',
+      'film',
+      'tv',
+      'other',
+      'other',
     ]);
   });
 
@@ -52,6 +71,17 @@ describe('parseIdeas', () => {
   });
 });
 
+describe('portraitSquare', () => {
+  it('starts near the top of a tall picture, where the face is', () => {
+    expect(portraitSquare(1000, 1500)).toEqual({ x: 0, y: 75, width: 1000, height: 1000 });
+  });
+
+  it('cuts a wide or square picture in the middle', () => {
+    expect(portraitSquare(1600, 1000)).toEqual(centreSquare(1600, 1000));
+    expect(portraitSquare(900, 900)).toEqual(centreSquare(900, 900));
+  });
+});
+
 describe('centreSquare', () => {
   it('takes the middle of a wide picture', () => {
     expect(centreSquare(1600, 1000)).toEqual({ x: 300, y: 0, width: 1000, height: 1000 });
@@ -62,16 +92,10 @@ describe('centreSquare', () => {
 });
 
 describe('minimum picture size', () => {
-  it('needs both sides to be at least 500', () => {
-    expect(isBigEnough(500, 500)).toBe(true);
-    expect(isBigEnough(2000, 499)).toBe(false);
-    expect(isBigEnough(499, 2000)).toBe(false);
-  });
-  it('limits zoom so the chosen square stays at least 500', () => {
-    expect(maxZoomFor(1000, 2000, 3)).toBe(2);
-    expect(maxZoomFor(3000, 3000, 3)).toBe(3);
-    expect(maxZoomFor(500, 800, 3)).toBe(1);
-    expect(maxZoomFor(749, 900, 3)).toBe(1.49);
+  it('needs both sides to be at least 300', () => {
+    expect(isBigEnough(300, 300)).toBe(true);
+    expect(isBigEnough(2000, 299)).toBe(false);
+    expect(isBigEnough(299, 2000)).toBe(false);
   });
 });
 

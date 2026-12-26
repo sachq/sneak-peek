@@ -12,8 +12,8 @@ In the first version:
 - One timer per image
 - Settings page
 - Pack export and import for reuse
-- Adding an image from the internet in the pack editor: a search of Wikimedia Commons or Openverse, or a pasted picture address. Openverse results are not filtered
-- Filling a pack with AI from its category and an optional note from the host on what they want: Claude writes the answers and descriptions, and each picture comes from Wikipedia or Wikimedia Commons. It uses the host's own Anthropic API key, entered in Settings and kept in that browser
+- Adding an image from the internet in the pack editor: a search of one of the picture sources, or a pasted picture address. The sources are one list in `src/data/internet.ts` (Wikimedia Commons, Openverse and TMDB today); each entry says what it is called, whether it needs the host's own key, which kinds of answer it suits, and how to search it, and the search dialog, Settings and the AI fill all read that list, so a new source is one more entry. Openverse and TMDB results are not filtered. A source that needs a key (TMDB, for people, films and TV shows) is locked until the host enters their own key in Settings, where it is kept in that browser; Settings carries the credit line a source asks for.
+- Filling a pack with AI from its category and an optional note from the host on what they want: Claude writes the answers and descriptions, and says whether each answer is a person, a film, a TV show or something else. Each picture is looked for first in the sources that suit that kind of answer and have a key if they need one, then on Wikipedia and Wikimedia Commons. Up to six pictures are tried for an answer: the first of at least 500×500 pixels is used; if there is none, the biggest smaller one of at least 300×300 is used and the host is told which answers got one. The right picture matters more than a sharp one: a source's result counts only when it is filed under the answer's own name, a Wikipedia article found by searching counts only under that name, a Wikimedia Commons file must mention the answer, and once a picture sure to be of the answer is in hand, even a small one, unsure ones are not tried. A person's picture is cropped near the top, where the face usually is; anything else is cropped in the middle.
 - Optional sign-in with Google, with the host's own packs and settings synced through a Supabase project. Without an account, or in a build with no Supabase project, the app works as before
 - The Answers page on another device: signed in to the same account, the host's phone or tablet lists the answers and follows the game being played on the laptop
 
@@ -192,7 +192,7 @@ Actions:
 
 | Screen | Theme | What it holds |
 | --- | --- | --- |
-| Pack editor | Light | Image upload, manual square crop (adjustable later: zoom and re-position), pack name and category, answer title, description, round order, export and import |
+| Pack editor | Light | Edits are kept in the editor until Save is pressed; a new pack is stored only on its first save, and leaving with unsaved edits is asked about first. Image upload, manual square crop (adjustable later: zoom and re-position; a picture the host adds must be at least 300×300 pixels, any picture zooms up to 3×, and an image or crop under 500×500 carries a note that it may look soft on a TV), pack name and category, answer title, description, round order, export and import |
 | Settings | Light | Timer on or off and its duration, grid size, category hint, sound |
 | Game setup | Light | Pack choice, team names with add and remove (two to six teams), start button |
 | How to play | Light | The rules in short for the host: what to set up, a turn step by step, scoring, the timer and the host's keys. Reached from a help icon in the header |

@@ -1,9 +1,16 @@
-import { MIN_SIDE } from './image';
+import { answerKey, type IdeaKind } from './aiPack';
+import { FALLBACK_MIN_SIDE } from './image';
 import { isRecord } from './settings';
 
 /**
- * The only network code in the app besides AI generation (see aiPack.ts). It runs
- * when the host looks for a picture in the pack editor, never during a game.
+ * All the network code for finding pictures; the only other network code is AI
+ * generation (aiPack.ts) and sync. It runs when the host looks for a picture in the
+ * pack editor, never during a game, and goes straight from this browser.
+ *
+ * Every place pictures are searched is a PictureSource in PICTURE_SOURCES, at the end
+ * of this file. The screens and the AI fill read that list, so a new source is one more
+ * entry there: its name, whether it needs the host's own key, the kinds of answer it is
+ * best for, and its search.
  */
 
 /** A picture found on the internet, not yet downloaded */
@@ -14,6 +21,33 @@ export interface FoundImage {
   thumbUrl: string;
   /** The version to download and crop */
   url: string;
+  /**
+   * Set when the picture is known to be of the answer it was looked up for: it leads
+   * the answer's own article or carries the answer's name. A picture merely found by
+   * searching for the answer may show someone or something else.
+   */
+  sure?: boolean;
+}
+
+/** "Jaws (film)" -> "Jaws": what a title names, without the note that tells it apart */
+const withoutNote = (title: string) => title.replace(/\s*\([^)]*\)\s*$/, '');
+
+/** Whether a title is the answer's own name: "Jaws (film)" names "Jaws", "Jaws 2" does not. */
+export function namesAnswer(title: string, answer: string): boolean {
+  const key = answerKey(answer);
+  return key !== '' && answerKey(withoutNote(title)) === key;
+}
+
+/** Whether a title has every word of the answer in it, in any order. */
+export function mentionsAnswer(title: string, answer: string): boolean {
+  const words = (text: string) =>
+    text
+      .split(/[^\p{L}\p{N}]+/u)
+      .map(answerKey)
+      .filter(Boolean);
+  const inTitle = new Set(words(title));
+  const wanted = words(answer);
+  return wanted.length > 0 && wanted.every((word) => inTitle.has(word));
 }
 
 export class ImageFetchError extends Error {}
@@ -151,17 +185,26 @@ const pageImage = (licence: 'free' | 'any') => ({
   pilicense: licence,
 });
 
+/** How many Wikimedia Commons results are offered after the article pictures */
+const COMMONS_CANDIDATES = 5;
+/** How many are asked for, since those that do not mention the answer are dropped */
+const COMMONS_SEARCHED = 12;
+
 /**
- * The best picture for an answer: the lead picture of its Wikipedia article, then of
- * the first article a search finds, then the first Wikimedia Commons result. Freely
- * licensed pictures come first: with any licence allowed, an article often leads with
- * a logo or a poster instead of a photo, which is used only when there is nothing else.
+ * Pictures for an answer, best guess first: the lead picture of its Wikipedia article,
+ * then of an article a search finds under the answer's own name, then Wikimedia Commons
+ * files that mention the answer. The article pictures are sure to be of the answer; a
+ * Commons file may show something else that shares the name, so it is offered as unsure.
+ * Freely licensed pictures come first: with any licence allowed, an article often leads
+ * with a logo or a poster instead of a photo, which is offered only after the free one.
+ * Each lookup is made only when the caller asks for another picture, and a lookup that
+ * fails is passed over.
  */
-export async function findPicture(
+export async function* picturesFor(
   wikipediaTitle: string,
   answer: string,
   category: string,
-): Promise<FoundImage | null> {
+): AsyncGenerator<FoundImage> {
   const article = { titles: wikipediaTitle || answer, redirects: '1' };
   const search = { generator: 'search', gsrsearch: `${answer} ${category}`, gsrlimit: '3' };
   const lookups = [
@@ -170,10 +213,15 @@ export async function findPicture(
     { ...pageImage('any'), ...search },
   ];
   for (const lookup of lookups) {
-    const found = parsePageImage(await getJson(WIKIPEDIA_API, lookup));
-    if (found) return found;
+    const found = await getJson(WIKIPEDIA_API, lookup).then(parsePageImage, () => null);
+    // A searched-for article counts only under the answer's own name: a search for a
+    // person also finds their films and their family.
+    if (found && (lookup !== lookups[2] || namesAnswer(found.title, answer))) {
+      yield { ...found, sure: true };
+    }
   }
-  return (await searchCommons(answer, undefined, 1))[0] ?? null;
+  const files = await searchCommons(answer, undefined, COMMONS_SEARCHED).catch(() => []);
+  yield* files.filter((file) => mentionsAnswer(file.title, answer)).slice(0, COMMONS_CANDIDATES);
 }
 
 const OPENVERSE_API = 'https://api.openverse.org/v1/images/';
@@ -200,8 +248,8 @@ export function parseOpenverseResults(json: unknown): FoundImage[] {
     const { title, url, width, height } = item;
     if (typeof url !== 'string') continue;
     const tooSmall =
-      (typeof width === 'number' && width < MIN_SIDE) ||
-      (typeof height === 'number' && height < MIN_SIDE);
+      (typeof width === 'number' && width < FALLBACK_MIN_SIDE) ||
+      (typeof height === 'number' && height < FALLBACK_MIN_SIDE);
     if (tooSmall) continue;
     found.push({
       title: typeof title === 'string' && title.trim() !== '' ? title.trim() : 'Untitled',
@@ -236,6 +284,109 @@ export async function searchOpenverse(query: string, signal?: AbortSignal): Prom
   return parseOpenverseResults(await response.json());
 }
 
+// TMDB (themoviedb.org): pictures of people, films and TV shows, with the host's own key.
+
+const TMDB_API = 'https://api.themoviedb.org/3';
+const TMDB_PICTURES = 'https://image.tmdb.org/t/p';
+/** TMDB's names for picture sizes: the full picture, and small ones for a list of results */
+const FULL = 'original';
+const SMALL_PORTRAIT = 'w185';
+const SMALL_WIDE = 'w300';
+
+/** The kinds of answer TMDB holds pictures of */
+export type TmdbKind = Exclude<IdeaKind, 'other'>;
+const SEARCH_PATH: Record<TmdbKind, string> = { person: 'person', film: 'movie', tv: 'tv' };
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * The picture for one TMDB result, or null when it has none. A person gives their
+ * portrait. A film or show gives a still from it, which, unlike its poster, does not
+ * print the title; the poster is used only when there is no still.
+ */
+function pictureOf(item: unknown, kind: TmdbKind): FoundImage | null {
+  if (!isRecord(item)) return null;
+  const title = text(item.name) || text(item.title) || 'Untitled';
+  const portrait = kind === 'person' ? text(item.profile_path) : '';
+  const still = kind === 'person' ? '' : text(item.backdrop_path);
+  const poster = kind === 'person' ? '' : text(item.poster_path);
+  const path = portrait || still || poster;
+  if (!path.startsWith('/')) return null;
+  const small = still ? SMALL_WIDE : SMALL_PORTRAIT;
+  return {
+    title,
+    url: `${TMDB_PICTURES}/${FULL}${path}`,
+    thumbUrl: `${TMDB_PICTURES}/${small}${path}`,
+  };
+}
+
+const kindOf = (mediaType: unknown): TmdbKind | null =>
+  mediaType === 'person'
+    ? 'person'
+    : mediaType === 'movie'
+      ? 'film'
+      : mediaType === 'tv'
+        ? 'tv'
+        : null;
+
+/**
+ * Reads a TMDB search. With a kind, every result is of that kind; without one the
+ * search was across all three and each result says what it is. Results with no picture
+ * are left out.
+ */
+export function parseTmdbResults(json: unknown, kind?: TmdbKind): FoundImage[] {
+  const results = isRecord(json) && Array.isArray(json.results) ? json.results : [];
+  const found: FoundImage[] = [];
+  for (const item of results) {
+    const itemKind = kind ?? (isRecord(item) ? kindOf(item.media_type) : null);
+    const picture = itemKind ? pictureOf(item, itemKind) : null;
+    if (picture) found.push(picture);
+  }
+  return found;
+}
+
+/**
+ * How a key is sent. TMDB gives each account two: a short API key, which goes in the
+ * address, and a long access token, which goes in a header.
+ */
+export function tmdbRequest(
+  path: string,
+  params: Record<string, string>,
+  key: string,
+): { url: string; headers: Record<string, string> } {
+  const token = key.trim();
+  const isToken = token.startsWith('eyJ');
+  const search = new URLSearchParams(isToken ? params : { ...params, api_key: token });
+  return {
+    url: `${TMDB_API}${path}?${search}`,
+    headers: isToken ? { Authorization: `Bearer ${token}` } : {},
+  };
+}
+
+/**
+ * Searches TMDB for pictures. Without a kind it looks across people, films and TV
+ * shows at once. Results are not filtered: the search returns everything TMDB has.
+ */
+export async function searchTmdb(
+  query: string,
+  key: string,
+  kind?: TmdbKind,
+  signal?: AbortSignal,
+): Promise<FoundImage[]> {
+  const path = `/search/${kind ? SEARCH_PATH[kind] : 'multi'}`;
+  // TMDB's name for "do not filter the results"
+  const { url, headers } = tmdbRequest(path, { query, include_adult: 'true' }, key);
+  const response = await fetch(url, { headers, signal, referrerPolicy: 'no-referrer' });
+  if (response.status === 401) {
+    throw new ImageFetchError('TMDB did not accept the key. Check it in Settings.');
+  }
+  if (response.status === 429) {
+    throw new ImageFetchError('TMDB is limiting requests right now. Try again in a moment.');
+  }
+  if (!response.ok) throw new ImageFetchError('TMDB could not be reached.');
+  return parseTmdbResults(await response.json(), kind);
+}
+
 /** Downloads a picture. Fails when the site does not let other sites read its images. */
 export async function fetchImage(url: string, signal?: AbortSignal): Promise<Blob> {
   let address: URL;
@@ -264,3 +415,59 @@ export async function fetchImage(url: string, signal?: AbortSignal): Promise<Blo
   }
   return blob;
 }
+
+/** A place pictures can be searched for */
+export interface PictureSource {
+  /** Stable name, used in storage and as the picker's value */
+  id: string;
+  /** Shown in the picker */
+  label: string;
+  /** Shown under the search box while this source is chosen */
+  note?: string;
+  /** Present when searching needs the host's own key, entered in Settings */
+  key?: {
+    label: string;
+    hint: string;
+    /** A credit line the source asks to be shown */
+    credit?: string;
+  };
+  /** Kinds of answer this source is tried first for when a pack is filled with AI */
+  bestFor: readonly IdeaKind[];
+  search(
+    query: string,
+    options: { key: string; kind?: IdeaKind; signal?: AbortSignal },
+  ): Promise<FoundImage[]>;
+}
+
+const isTmdbKind = (kind: IdeaKind | undefined): kind is TmdbKind =>
+  kind !== undefined && kind !== 'other';
+
+/** Every picture source, in the order the picker lists them. Add a source here. */
+export const PICTURE_SOURCES: readonly PictureSource[] = [
+  {
+    id: 'commons',
+    label: 'Wikimedia Commons',
+    bestFor: [],
+    search: (query, { signal }) => searchCommons(query, signal),
+  },
+  {
+    id: 'openverse',
+    label: 'Openverse (more sites)',
+    note: 'Openverse searches Flickr and many other sites, without filtering the results. It allows about ten searches a day.',
+    bestFor: [],
+    search: (query, { signal }) => searchOpenverse(query, signal),
+  },
+  {
+    id: 'tmdb',
+    label: 'TMDB (people, films and TV shows)',
+    note: 'TMDB has portraits of people and stills from films and TV shows. These pictures are not freely licensed.',
+    key: {
+      label: 'TMDB API key',
+      hint: 'For pictures of people, films and TV shows. Either the API key or the longer access token from your TMDB account settings works.',
+      credit: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+    },
+    bestFor: ['person', 'film', 'tv'],
+    search: (query, { key, kind, signal }) =>
+      searchTmdb(query, key, isTmdbKind(kind) ? kind : undefined, signal),
+  },
+];

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { deletePack, listPacks, savePack } from '../data/db';
 import { exportPack, importPack, PackFileError, packFileName } from '../data/packFile';
-import { imageCount, newPack, UNTITLED_PACK } from '../data/packs';
+import { imageCount, NEW_PACK, UNTITLED_PACK } from '../data/packs';
 import { packsReplaced } from '../data/sync/signal';
 import type { Pack } from '../data/types';
 import { navigate } from '../hooks/useRoute';
@@ -32,11 +32,8 @@ export function PackList() {
     };
   }, []);
 
-  const create = async () => {
-    const pack = newPack();
-    await savePack(pack);
-    navigate(`/packs/${pack.id}`);
-  };
+  // A new pack exists only once it is saved in the editor.
+  const create = () => navigate(`/packs/${NEW_PACK}`);
 
   const remove = async (id: string) => {
     await deletePack(id);
@@ -97,7 +94,7 @@ export function PackList() {
             hidden
             onChange={(event) => void onFileChosen(event)}
           />
-          <Button type="button" onClick={() => void create()}>
+          <Button type="button" onClick={create}>
             New pack
           </Button>
         </div>

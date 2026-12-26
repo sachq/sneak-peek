@@ -6,7 +6,12 @@ export interface PackIdea {
   description: string;
   /** Title of the English Wikipedia article about the answer; may be empty */
   wikipediaTitle: string;
+  /** What the answer is, which decides where its picture is looked for first */
+  kind: IdeaKind;
 }
+
+export const IDEA_KINDS = ['person', 'film', 'tv', 'other'] as const;
+export type IdeaKind = (typeof IDEA_KINDS)[number];
 
 /** A failure the host can read and act on */
 export class AiError extends Error {}
@@ -27,8 +32,9 @@ const SCHEMA = {
           answer: { type: 'string' },
           description: { type: 'string' },
           wikipediaTitle: { type: 'string' },
+          kind: { type: 'string', enum: IDEA_KINDS },
         },
-        required: ['answer', 'description', 'wikipediaTitle'],
+        required: ['answer', 'description', 'wikipediaTitle', 'kind'],
         additionalProperties: false,
       },
     },
@@ -45,6 +51,7 @@ For each one give:
 - answer: the name as the host would say it, a few words at most.
 - description: one or two plain sentences with an interesting fact, under 200 characters. Do not repeat the answer as the whole sentence.
 - wikipediaTitle: the exact title of the English Wikipedia article about it, used to find its picture. Leave it empty only if you are not sure one exists.
+- kind: "person" for a real person, "film" for a film, "tv" for a TV show, and "other" for anything else, including fictional characters.
 
 The host may add a note on what they want. Follow it when choosing answers, staying within the category.`;
 
@@ -96,6 +103,7 @@ export function parseIdeas(value: unknown, count: number, existing: string[] = [
       answer,
       description: typeof item.description === 'string' ? item.description.trim() : '',
       wikipediaTitle: typeof item.wikipediaTitle === 'string' ? item.wikipediaTitle.trim() : '',
+      kind: IDEA_KINDS.find((kind) => kind === item.kind) ?? 'other',
     });
   }
   return ideas;

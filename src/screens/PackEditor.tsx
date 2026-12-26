@@ -16,7 +16,6 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea';
 import { BlobImage } from '../components/BlobImage';
 import { getPack, savePack } from '../data/db';
-import { latestSaver } from '../data/latestSaver';
 import { packsReplaced } from '../data/sync/signal';
 import {
   AiError,
@@ -29,13 +28,17 @@ import {
 import { loadAiKey } from '../data/aiKey';
 import {
   cropCentre,
+  FALLBACK_MIN_SIDE,
   MIN_SIDE,
   pictureIsBigEnough,
+  pictureSize,
   prepareSource,
   TOO_SMALL_MESSAGE,
 } from '../data/image';
-import { fetchImage, findPicture, LOOKUP_GAP_MS, pause } from '../data/internet';
-import { UNTITLED_PACK } from '../data/packs';
+import { fetchImage, LOOKUP_GAP_MS, pause } from '../data/internet';
+import { choosePicture, picturesForIdea } from '../data/pictureChoice';
+import { NEW_PACK, newPack, UNTITLED_PACK } from '../data/packs';
+import { navigate, setLeaveGuard } from '../hooks/useRoute';
 import type { CropArea, Pack, Round } from '../data/types';
 import type { Settings } from '../game/types';
 import { InternetImageDialog } from './InternetImageDialog';
@@ -88,27 +91,60 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
   const [aiNote, setAiNote] = useState('');
   // The newest pack, for work that adds images over several seconds while edits go on.
   const latest = useRef<Pack | null>(null);
-  // One write at a time: while one runs, only the newest edit waits for its turn.
-  const [save] = useState(() => latestSaver(savePack, (saved) => setSaveFailed(!saved)));
+  // The pack as it is stored. Edits are kept here in the editor until Save is pressed.
+  const [stored, setStored] = useState<Pack | null>(null);
+  const [saving, setSaving] = useState(false);
+  const isNew = packId === NEW_PACK;
+  const unsaved = pack != null && pack !== stored;
+  // Read by the listeners below, which outlive a single render.
+  const unsavedNow = useRef(false);
+  unsavedNow.current = unsaved;
 
   useEffect(() => {
     let live = true;
+    const show = (found: Pack | null, asStored: Pack | null) => {
+      latest.current = found;
+      setPack(found);
+      setStored(asStored);
+    };
+    if (isNew) {
+      // Not stored yet: it stays out of the pack list until it is saved.
+      const blank = newPack();
+      show(blank, blank);
+      return () => {
+        latest.current = null;
+      };
+    }
     const load = () =>
       void getPack(packId).then((found) => {
-        if (!live) return;
-        latest.current = found ?? null;
-        setPack(found ?? null);
+        if (live) show(found ?? null, found ?? null);
       });
     load();
-    // A newer copy of this pack from another device replaces what is shown here.
+    // A newer copy of this pack from another device replaces what is shown here, unless
+    // there are edits waiting to be saved: those win when they are.
     const stop = packsReplaced.on((ids) => {
-      if (ids.includes(packId)) load();
+      if (ids.includes(packId) && !unsavedNow.current) load();
     });
     return () => {
       live = false;
+      latest.current = null;
       stop();
     };
-  }, [packId]);
+  }, [packId, isNew]);
+
+  // Leaving with edits that are not saved is asked about first, in the app and in the browser.
+  useEffect(() => {
+    if (!unsaved) return;
+    setLeaveGuard(() =>
+      window.confirm('This pack has changes that are not saved. Leave without saving?'),
+    );
+    const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      setLeaveGuard(null);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [unsaved]);
 
   // Keeps the chosen thumbnail in view, for example after adding an image at the end.
   useEffect(() => {
@@ -118,6 +154,23 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, [selectedId, pack?.rounds.length]);
+
+  // The image shown below, checked for size: a small one gets a note beside it.
+  const shownImage = (pack?.rounds.find((round) => round.id === selectedId) ?? pack?.rounds[0])
+    ?.image;
+  const [softImage, setSoftImage] = useState<Blob | null>(null);
+  useEffect(() => {
+    if (!shownImage) return;
+    let live = true;
+    pictureSize(shownImage).then(
+      ({ width, height }) =>
+        live && setSoftImage(Math.min(width, height) < MIN_SIDE ? shownImage : null),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [shownImage]);
 
   if (pack === undefined) return null;
   if (pack === null) {
@@ -131,12 +184,39 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
     );
   }
 
-  // Every change is saved at once, so nothing is lost on a refresh.
+  // Changes stay in the editor until Save is pressed.
   const update = (next: Pack) => {
     latest.current = next;
     setPack(next);
-    save(next);
   };
+
+  const saveNow = async () => {
+    const saved = pack;
+    setSaving(true);
+    try {
+      await savePack(saved);
+      setSaveFailed(false);
+      // Edits made while it was being written are still waiting to be saved.
+      setStored(saved);
+      // A new pack now has a lasting address of its own.
+      if (isNew && latest.current === saved) navigate(`/packs/${saved.id}`, { replace: true });
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveBar = (
+    <div className="flex items-center justify-end gap-3">
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {unsaved ? 'Changes not saved' : isNew ? 'Not saved yet' : 'Saved'}
+      </p>
+      <Button type="button" disabled={!unsaved || saving} onClick={() => void saveNow()}>
+        {saving ? 'Saving…' : 'Save'}
+      </Button>
+    </div>
+  );
 
   const updateRound = (id: string, patch: Partial<Round>) =>
     update({
@@ -196,7 +276,8 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
   // Without the host's Anthropic API key, AI generation is locked.
   const aiLocked = loadAiKey() === '';
 
-  // Claude lists answers for the category; each gets a picture from Wikipedia or Wikimedia Commons.
+  // Claude lists answers for the category. Each gets a picture from the source that
+  // suits it best (see PICTURE_SOURCES), then Wikipedia and Wikimedia Commons.
   const fillWithAi = async () => {
     const key = loadAiKey();
     if (key === '' || category === '') return;
@@ -208,6 +289,7 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
         .filter((answer) => answer.trim() !== '');
       const ideas = await generateIdeas(key, category, aiCount, existing, aiNote);
       const missed: string[] = [];
+      const soft: string[] = [];
       let added = 0;
       for (const [index, idea] of ideas.entries()) {
         setAi({
@@ -222,9 +304,16 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
           );
           if (taken) continue;
           if (index > 0) await pause(LOOKUP_GAP_MS);
-          const found = await findPicture(idea.wikipediaTitle, idea.answer, category);
-          if (!found) throw new Error('No picture');
-          const cropped = await cropCentre(await fetchImage(found.url));
+          // Several pictures are tried: the first big enough, or failing that the best smaller one.
+          const chosen = await choosePicture(picturesForIdea(idea, category), async (url) => {
+            const picture = await fetchImage(url);
+            return { picture, ...(await pictureSize(picture)) };
+          });
+          if (!chosen) throw new Error('No picture');
+          const cropped = await cropCentre(chosen.picture, {
+            minSide: FALLBACK_MIN_SIDE,
+            portrait: idea.kind === 'person',
+          });
           const current = latest.current;
           // The host left this pack while it was filling: stop adding to it.
           if (!current || current.id !== pack.id) return;
@@ -237,17 +326,20 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
           update({ ...current, rounds: [...current.rounds, round] });
           if (added === 0) setSelectedId(round.id);
           added += 1;
+          if (chosen.small) soft.push(idea.answer);
         } catch {
           missed.push(idea.answer);
         }
       }
       const skipped =
-        missed.length > 0
-          ? ` No picture of at least ${MIN_SIDE}×${MIN_SIDE} pixels was found for: ${missed.join(', ')}.`
+        missed.length > 0 ? ` No usable picture was found for: ${missed.join(', ')}.` : '';
+      const small =
+        soft.length > 0
+          ? ` Only a picture under ${MIN_SIDE}×${MIN_SIDE} pixels was found for: ${soft.join(', ')}. It may look soft on a TV, so replace it if you can.`
           : '';
       setAi({
         busy: false,
-        message: `Added ${added} new ${added === 1 ? 'image' : 'images'}. Check each picture and use Adjust image where the crop is off.${skipped}`,
+        message: `Added ${added} new ${added === 1 ? 'image' : 'images'}. Check each picture and use Adjust image where the crop is off.${small}${skipped}`,
         failed: added === 0,
       });
     } catch (error) {
@@ -282,9 +374,12 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
 
   return (
     <>
-      <Button asChild variant="link" className="self-start px-0">
-        <a href="/packs">← All packs</a>
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button asChild variant="link" className="px-0">
+          <a href="/packs">← All packs</a>
+        </Button>
+        {saveBar}
+      </div>
       <div className="grid gap-2">
         <Label htmlFor="pack-name">Pack name</Label>
         <Input
@@ -348,7 +443,7 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
           ) : category === '' ? (
             'Enter a category first.'
           ) : (
-            `Claude picks answers and descriptions for “${category}” and adds a picture for each from Wikipedia. Needs the internet.`
+            `Claude picks answers and descriptions for “${category}” and finds a picture for each on the internet.`
           )}
         </p>
         <div className="grid gap-2">
@@ -378,7 +473,7 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
       {saveFailed && (
         <Alert variant="destructive">
           <AlertDescription>
-            The last change could not be saved. The browser’s storage may be full.
+            The pack could not be saved. The browser’s storage may be full.
           </AlertDescription>
         </Alert>
       )}
@@ -479,6 +574,12 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
             >
               Adjust image
             </Button>
+            {softImage === selected.image && (
+              <p className="text-center text-sm text-muted-foreground">
+                This picture is under {MIN_SIDE}×{MIN_SIDE} pixels and may look soft on a TV.
+                Replace it with a bigger one if you can.
+              </p>
+            )}
             <div className="grid gap-2">
               <Label htmlFor={`${selected.id}-answer`}>Answer</Label>
               <Input
@@ -527,6 +628,9 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
         </Card>
       )}
 
+      {/* A second Save at the foot of a long pack */}
+      {pack.rounds.length > 0 && saveBar}
+
       {searching && (
         <InternetImageDialog
           initialQuery={selected ? '' : category}
@@ -546,7 +650,7 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
             gridSize={gridSize}
             initialArea={cropping.initialArea}
             note={cropping.note}
-            confirmLabel={cropping.roundId ? 'Save' : 'Add image'}
+            confirmLabel={cropping.roundId ? 'Apply' : 'Add image'}
             onCancel={closeCrop}
             onDone={onCropped}
           />

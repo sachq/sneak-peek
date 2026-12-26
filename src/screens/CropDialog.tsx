@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { cropToSquare, maxZoomFor, MIN_SIDE } from '../data/image';
+import { cropToSquare, MIN_SIDE } from '../data/image';
 import type { CropArea } from '../data/types';
 import type { Settings } from '../game/types';
 
@@ -46,8 +46,6 @@ export function CropDialog({
   const [area, setArea] = useState<CropArea | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  // Zooming stops where the chosen square would drop below the minimum size.
-  const [maxZoom, setMaxZoom] = useState(ZOOM_LIMIT);
 
   const confirm = async () => {
     if (!area) return;
@@ -82,22 +80,23 @@ export function CropDialog({
             image={source}
             crop={crop}
             zoom={zoom}
-            maxZoom={maxZoom}
+            maxZoom={ZOOM_LIMIT}
             aspect={1}
             // The picture fills the square, so the crop frame and the guidelines are the whole area.
             objectFit="cover"
             showGrid={false}
+            // The crop tool's own frame is off: the frame below is the only one drawn.
+            style={{ cropAreaStyle: { border: 'none' } }}
             initialCroppedAreaPixels={initialArea}
-            onMediaLoaded={(media) =>
-              setMaxZoom(maxZoomFor(media.naturalWidth, media.naturalHeight, ZOOM_LIMIT))
-            }
             onCropChange={setCrop}
             onZoomChange={setZoom}
             onCropComplete={(_, pixels) => setArea(pixels)}
           />
-          {/* One cell per tile. Dragging and zooming still reach the picture underneath. */}
+          {/* One cell per tile. Dragging and zooming still reach the picture underneath.
+              Cells draw only their right and bottom lines, and the grid runs one line past
+              the right and bottom edges, so only the lines between tiles show. */}
           <div
-            className="pointer-events-none absolute inset-0 grid grid-cols-(--tracks) grid-rows-(--tracks) border-t border-l border-crop-guide"
+            className="pointer-events-none absolute top-0 -right-px -bottom-px left-0 grid grid-cols-(--tracks) grid-rows-(--tracks)"
             style={{ '--tracks': tracks } as CSSProperties}
             aria-hidden
           >
@@ -105,22 +104,26 @@ export function CropDialog({
               <span key={index} className="border-r border-b border-crop-guide" />
             ))}
           </div>
+          {/* The outer edge, drawn once on top so it follows the rounded corners. */}
+          <div
+            className="pointer-events-none absolute inset-0 rounded-lg border border-crop-guide"
+            aria-hidden
+          />
         </div>
         <div className="grid gap-3">
           <Label id="crop-zoom">Zoom</Label>
           <Slider
             aria-labelledby="crop-zoom"
             min={1}
-            max={maxZoom}
+            max={ZOOM_LIMIT}
             step={0.01}
-            disabled={maxZoom <= 1}
             value={[zoom]}
             onValueChange={([value]) => value !== undefined && setZoom(value)}
           />
         </div>
-        {maxZoom < ZOOM_LIMIT && (
+        {area && area.width < MIN_SIDE && (
           <p className="text-muted-foreground">
-            Zoom is limited so the image stays at least {MIN_SIDE}×{MIN_SIDE} pixels.
+            This crop is under {MIN_SIDE}×{MIN_SIDE} pixels and may look soft on a TV.
           </p>
         )}
         {note && <p className="text-muted-foreground">{note}</p>}

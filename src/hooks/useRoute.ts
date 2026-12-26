@@ -2,10 +2,32 @@ import { useEffect, useState } from 'react';
 
 const listeners = new Set<() => void>();
 
-/** Goes to another page of the app, such as "/packs", without loading the site again. */
-export function navigate(path: string): void {
+/** Asked before the app leaves the page it is on; answers false to stay. */
+let leaveGuard: (() => boolean) | null = null;
+/** The page the app is showing, kept so that a refused Back can be undone */
+let shown = window.location.pathname;
+
+/**
+ * Sets what is asked before leaving the page, for a page with work that is not saved.
+ * Pass null to stop asking.
+ */
+export function setLeaveGuard(guard: (() => boolean) | null): void {
+  leaveGuard = guard;
+}
+
+const mayLeave = () => leaveGuard === null || leaveGuard();
+
+/**
+ * Goes to another page of the app, such as "/packs", without loading the site again.
+ * With `replace`, the new address takes the place of the current one in the history,
+ * and nothing is asked: it is the same page under its lasting address.
+ */
+export function navigate(path: string, { replace = false } = {}): void {
   if (path === window.location.pathname) return;
-  window.history.pushState(null, '', path);
+  if (replace) window.history.replaceState(null, '', path);
+  else if (mayLeave()) window.history.pushState(null, '', path);
+  else return;
+  shown = path;
   listeners.forEach((listener) => listener());
 }
 
@@ -33,6 +55,16 @@ export function useRoute(): string {
   });
   useEffect(() => {
     const onChange = () => setPath(window.location.pathname);
+    // Back and Forward have already changed the address: when leaving is refused, the
+    // address of the page still shown is put back.
+    const onHistory = () => {
+      if (window.location.pathname !== shown && !mayLeave()) {
+        window.history.pushState(null, '', shown);
+        return;
+      }
+      shown = window.location.pathname;
+      onChange();
+    };
     const onClick = (event: MouseEvent) => {
       const page = ownPage(event);
       if (page === null) return;
@@ -40,11 +72,11 @@ export function useRoute(): string {
       navigate(page);
     };
     listeners.add(onChange);
-    window.addEventListener('popstate', onChange);
+    window.addEventListener('popstate', onHistory);
     document.addEventListener('click', onClick);
     return () => {
       listeners.delete(onChange);
-      window.removeEventListener('popstate', onChange);
+      window.removeEventListener('popstate', onHistory);
       document.removeEventListener('click', onClick);
     };
   }, []);

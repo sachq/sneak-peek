@@ -9,7 +9,7 @@ One laptop is mirrored to a TV. The host judges guesses out loud and records the
 - Packs of images made in the built-in editor, with cropping
 - 5x5 or 3x3 boards, one timer per image, two to six teams
 - Pack export and import
-- Images from the internet: a search of Wikimedia Commons or Openverse, or a pasted picture address
+- Images from the internet: a search of Wikimedia Commons, Openverse or TMDB (with your own TMDB key), or a pasted picture address
 - Packs filled by AI from a category, using your own Anthropic API key
 - Optional sign-in with Google to copy your own packs and settings between devices
 - Answers on a second tab, or on your phone: signed in to the same account, it follows the game as it goes
@@ -40,6 +40,8 @@ Then open `http://localhost:5173`.
 ## Optional features
 
 **AI packs.** Enter your Anthropic API key in Settings. It is kept in that browser only and is sent straight to Anthropic when you ask for a pack.
+
+**TMDB pictures.** Enter your TMDB API key in Settings to take pictures of people, films and TV shows from [TMDB](https://www.themoviedb.org). It is kept in that browser only and sent only to TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 **Sync.** Sync uses a Supabase project of your own. Copy `.env.example` to `.env.local`, fill in the project URL and the public key, and follow the setup steps in the Sync section of [PLAN.md](PLAN.md). Without these values the app works with no account and no network.
 

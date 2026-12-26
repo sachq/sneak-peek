@@ -16,13 +16,11 @@ import { pictureIsBigEnough, TOO_SMALL_MESSAGE } from '../data/image';
 import {
   fetchImage,
   ImageFetchError,
-  searchCommons,
-  searchOpenverse,
+  PICTURE_SOURCES,
   type FoundImage,
+  type PictureSource,
 } from '../data/internet';
-
-/** Where a search looks for pictures */
-type Source = 'commons' | 'openverse';
+import { loadSourceKey } from '../data/sourceKeys';
 
 interface InternetImageDialogProps {
   /** Words to search for as the dialog opens; empty to start with no search */
@@ -32,14 +30,17 @@ interface InternetImageDialogProps {
   onPicked: (picture: Blob) => void;
 }
 
-/** Finds a picture on Wikimedia Commons or Openverse, or takes one from a pasted address. */
+/** Finds a picture in one of the picture sources, or takes one from a pasted address. */
 export function InternetImageDialog({
   initialQuery,
   onCancel,
   onPicked,
 }: InternetImageDialogProps) {
   const [query, setQuery] = useState(initialQuery);
-  const [source, setSource] = useState<Source>('commons');
+  const [source, setSource] = useState<PictureSource>(PICTURE_SOURCES[0]!);
+  // A source that needs the host's own key is locked until one is set in Settings.
+  const sourceKey = loadSourceKey(source.id);
+  const locked = source.key !== undefined && sourceKey === '';
   const [address, setAddress] = useState('');
   // null until a search has run
   const [results, setResults] = useState<FoundImage[] | null>(null);
@@ -67,14 +68,9 @@ export function InternetImageDialog({
     if (!signal.aborted) setBusy(false);
   };
 
-  const search = (words: string, from: Source = source) =>
+  const search = (words: string) =>
     run(
-      async (signal) =>
-        setResults(
-          from === 'openverse'
-            ? await searchOpenverse(words, signal)
-            : await searchCommons(words, signal),
-        ),
+      async (signal) => setResults(await source.search(words, { key: sourceKey, signal })),
       'The search could not be reached. Check the internet connection.',
     );
 
@@ -94,7 +90,7 @@ export function InternetImageDialog({
 
   const onSearch = (event: FormEvent) => {
     event.preventDefault();
-    if (query.trim() !== '') void search(query.trim());
+    if (query.trim() !== '' && !locked) void search(query.trim());
   };
 
   const onAddress = (event: FormEvent) => {
@@ -108,7 +104,7 @@ export function InternetImageDialog({
         <DialogHeader>
           <DialogTitle>Image from the internet</DialogTitle>
           <DialogDescription>
-            Search for a freely licensed picture, or paste the address of a picture.
+            Search for a picture, or paste the address of a picture.
           </DialogDescription>
         </DialogHeader>
 
@@ -117,15 +113,18 @@ export function InternetImageDialog({
           <NativeSelect
             aria-label="Where to search"
             disabled={busy}
-            value={source}
+            value={source.id}
             onChange={(event) => {
               // Results from the other source no longer match the picker.
-              setSource(event.target.value as Source);
+              setSource(PICTURE_SOURCES.find(({ id }) => id === event.target.value) ?? source);
               setResults(null);
             }}
           >
-            <NativeSelectOption value="commons">Wikimedia Commons</NativeSelectOption>
-            <NativeSelectOption value="openverse">Openverse (more sites)</NativeSelectOption>
+            {PICTURE_SOURCES.map(({ id, label }) => (
+              <NativeSelectOption key={id} value={id}>
+                {label}
+              </NativeSelectOption>
+            ))}
           </NativeSelect>
           <div className="flex gap-2">
             <Input
@@ -136,15 +135,24 @@ export function InternetImageDialog({
               autoFocus
               onChange={(event) => setQuery(event.target.value)}
             />
-            <Button type="submit" variant="outline" disabled={busy || query.trim() === ''}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={busy || locked || query.trim() === ''}
+            >
               Search
             </Button>
           </div>
-          {source === 'openverse' && (
+          {locked ? (
             <p className="text-sm text-muted-foreground">
-              Openverse searches Flickr and many other sites, without filtering the results. It
-              allows about ten searches a day.
+              This source needs your own key. Add it in{' '}
+              <a className="underline underline-offset-4" href="/settings">
+                Settings
+              </a>
+              .
             </p>
+          ) : (
+            source.note && <p className="text-sm text-muted-foreground">{source.note}</p>
           )}
         </form>
 

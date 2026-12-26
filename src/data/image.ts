@@ -5,44 +5,50 @@ const JPEG_QUALITY = 0.9;
 /** Longest side of the uncropped picture kept for later adjusting */
 const SOURCE_LIMIT = 3000;
 
-/** Shortest side, in pixels, a picture needs so that it stays sharp on a big screen */
+/**
+ * Shortest side, in pixels, a picture needs so that it stays sharp on a big screen.
+ * A smaller one is still accepted, down to FALLBACK_MIN_SIDE, and the host is told it
+ * may look soft.
+ */
 export const MIN_SIDE = 500;
-export const TOO_SMALL_MESSAGE = `This picture is too small. It needs to be at least ${MIN_SIDE}×${MIN_SIDE} pixels.`;
+/**
+ * The smallest side accepted for a picture, whether the host adds it or it is found
+ * in bulk. How far the host zooms in when cropping is theirs to decide.
+ */
+export const FALLBACK_MIN_SIDE = 300;
+export const TOO_SMALL_MESSAGE = `This picture is too small. It needs to be at least ${FALLBACK_MIN_SIDE}×${FALLBACK_MIN_SIDE} pixels.`;
 
-/** Thrown when a picture is smaller than the minimum */
+/** Thrown when a picture is smaller than the smallest size allowed */
 export class TooSmallError extends Error {
   constructor() {
     super(TOO_SMALL_MESSAGE);
   }
 }
 
-/** Whether a picture of this size can give a square of at least the minimum size. */
+/** Whether a picture of this size can give a square of at least the smallest size allowed. */
 export function isBigEnough(width: number, height: number): boolean {
-  return Math.min(width, height) >= MIN_SIDE;
+  return Math.min(width, height) >= FALLBACK_MIN_SIDE;
 }
 
-/**
- * How far the crop tool may zoom in on a picture of this size before the chosen
- * square drops below the minimum; never under 1 or over the limit given.
- */
-export function maxZoomFor(width: number, height: number, limit: number): number {
-  const zoom = Math.floor((Math.min(width, height) / MIN_SIDE) * 100) / 100;
-  return Math.max(1, Math.min(limit, zoom));
-}
-
-/** Whether a picture file is at least the minimum size. A file that cannot be read gives false. */
-export async function pictureIsBigEnough(picture: Blob): Promise<boolean> {
+/** The width and height of a picture file, in pixels. Fails for a file that is not a picture. */
+export async function pictureSize(picture: Blob): Promise<{ width: number; height: number }> {
   const url = URL.createObjectURL(picture);
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
-    return isBigEnough(image.naturalWidth, image.naturalHeight);
-  } catch {
-    return false;
+    return { width: image.naturalWidth, height: image.naturalHeight };
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Whether a picture file is at least the minimum size. A file that cannot be read gives false. */
+export async function pictureIsBigEnough(picture: Blob): Promise<boolean> {
+  return pictureSize(picture).then(
+    ({ width, height }) => isBigEnough(width, height),
+    () => false,
+  );
 }
 
 function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -111,9 +117,26 @@ export function centreSquare(width: number, height: number): CropArea {
   };
 }
 
-/** Crops a picture to its middle square without asking, for images added in bulk. Refuses one that is too small. */
+/** How far down the spare height of a tall picture a portrait's square starts */
+const PORTRAIT_LIFT = 0.15;
+
+/**
+ * The square to cut from a picture of a person. A tall portrait has the face above
+ * the middle, so the square sits near the top; a wide picture is cut in the middle.
+ */
+export function portraitSquare(width: number, height: number): CropArea {
+  const area = centreSquare(width, height);
+  return height > width ? { ...area, y: Math.round((height - width) * PORTRAIT_LIFT) } : area;
+}
+
+/**
+ * Crops a picture to a square without asking, for images added in bulk: the middle
+ * square, or for a person the square near the top. Refuses a picture whose shortest
+ * side is under `minSide`.
+ */
 export async function cropCentre(
   picture: Blob,
+  { minSide = FALLBACK_MIN_SIDE, portrait = false } = {},
 ): Promise<{ image: Blob; source: { image: Blob; area: CropArea } }> {
   const kept = await prepareSource(picture);
   const url = URL.createObjectURL(kept);
@@ -121,8 +144,9 @@ export async function cropCentre(
     const image = new Image();
     image.src = url;
     await image.decode();
-    if (!isBigEnough(image.naturalWidth, image.naturalHeight)) throw new TooSmallError();
-    const area = centreSquare(image.naturalWidth, image.naturalHeight);
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (Math.min(width, height) < minSide) throw new TooSmallError();
+    const area = portrait ? portraitSquare(width, height) : centreSquare(width, height);
     return { image: await cropToSquare(url, area), source: { image: kept, area } };
   } finally {
     URL.revokeObjectURL(url);

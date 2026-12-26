@@ -2,7 +2,15 @@ import type { Pack } from './types';
 
 export const UNTITLED_PACK = 'Untitled pack';
 
-export const newPack = (): Pack => ({ id: crypto.randomUUID(), name: '', category: '', rounds: [] });
+/** The address of the editor for a pack that has not been saved yet: "/packs/new" */
+export const NEW_PACK = 'new';
+
+export const newPack = (): Pack => ({
+  id: crypto.randomUUID(),
+  name: '',
+  category: '',
+  rounds: [],
+});
 
 /**
  * Brings a stored or imported pack up to date. Categories used to sit on each image;

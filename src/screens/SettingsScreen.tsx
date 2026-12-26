@@ -6,6 +6,8 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { loadAiKey, saveAiKey } from '../data/aiKey';
+import { PICTURE_SOURCES, type PictureSource } from '../data/internet';
+import { loadSourceKey, saveSourceKey } from '../data/sourceKeys';
 import { DEFAULT_TIMER_SECONDS, TIMER_OPTIONS } from '../data/settings';
 import { syncConfigured } from '../data/sync/supabase';
 import type { Settings } from '../game/types';
@@ -19,9 +21,18 @@ interface SettingsScreenProps {
 const GRID_SIZES = [3, 5] as const;
 const ROW = 'flex flex-wrap items-center justify-between gap-3';
 
+/** The picture sources that need the host's own key */
+const KEYED_SOURCES = PICTURE_SOURCES.filter(
+  (source): source is PictureSource & { key: NonNullable<PictureSource['key']> } =>
+    source.key !== undefined,
+);
+
 export function SettingsScreen({ settings, onChange }: SettingsScreenProps) {
   const timerOn = settings.timerSeconds !== null;
   const [aiKey, setAiKey] = useState(loadAiKey);
+  const [sourceKeys, setSourceKeys] = useState<Record<string, string>>(() =>
+    Object.fromEntries(KEYED_SOURCES.map((source) => [source.id, loadSourceKey(source.id)])),
+  );
 
   return (
     <>
@@ -136,6 +147,42 @@ export function SettingsScreen({ settings, onChange }: SettingsScreenProps) {
             in this browser only and sent only to Anthropic, which bills your account for each pack.
             Anyone who uses this browser can use it, so clear the field on a shared computer.
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Picture sources</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <p className="text-sm text-muted-foreground">
+            Optional. Some places the pack editor can take pictures from need a key of your own.
+            With one, that source can be searched in the pack editor and is tried first when a pack
+            is filled with AI. A key is kept in this browser only and sent only to its source.
+          </p>
+          {KEYED_SOURCES.map((source) => (
+            <div key={source.id} className="grid gap-2">
+              <Label htmlFor={`source-key-${source.id}`}>{source.key.label}</Label>
+              <Input
+                id={`source-key-${source.id}`}
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={sourceKeys[source.id] ?? ''}
+                aria-describedby={`source-key-${source.id}-hint`}
+                onChange={(event) => {
+                  setSourceKeys({ ...sourceKeys, [source.id]: event.target.value });
+                  saveSourceKey(source.id, event.target.value);
+                }}
+              />
+              <p id={`source-key-${source.id}-hint`} className="text-sm text-muted-foreground">
+                {source.key.hint}
+              </p>
+              {source.key.credit && (
+                <p className="text-sm text-muted-foreground">{source.key.credit}</p>
+              )}
+            </div>
+          ))}
         </CardContent>
       </Card>
 
