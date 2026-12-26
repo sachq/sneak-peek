@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalisePack, packProblem } from './packs';
+import { asOwnCopy, normalisePack, packProblem } from './packs';
 import type { Pack } from './types';
 
 const image = new Blob([]);
@@ -61,5 +61,31 @@ describe('packProblem', () => {
     ],
   ])('holds back a pack with %s', (_, pack, problem) => {
     expect(packProblem(pack)).toBe(problem);
+  });
+});
+
+describe('asOwnCopy', () => {
+  const image = new Blob(['x']);
+  const theirs: Pack = {
+    id: 'p',
+    name: 'Films',
+    category: 'Actors',
+    isPublic: true,
+    updatedAt: 9,
+    rounds: [{ id: 'r', image, answer: 'Jaws', description: 'A shark' }],
+  };
+
+  it('gives the pack and its images new ids', () => {
+    const mine = asOwnCopy(theirs);
+    expect(mine.id).not.toBe('p');
+    expect(mine.rounds[0]?.id).not.toBe('r');
+  });
+
+  it('keeps the content and makes the copy private and unsaved', () => {
+    const mine = asOwnCopy(theirs);
+    expect(mine).toMatchObject({ name: 'Films', category: 'Actors' });
+    expect(mine.rounds[0]).toMatchObject({ image, answer: 'Jaws', description: 'A shark' });
+    expect(mine.isPublic).toBeUndefined();
+    expect(mine.updatedAt).toBeUndefined();
   });
 });

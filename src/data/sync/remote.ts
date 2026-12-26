@@ -31,7 +31,7 @@ export async function fetchPacks(client: SupabaseClient): Promise<RemotePack[]> 
   const { data, error } = await client
     .from('packs')
     .select(
-      'id, name, category, updated_at, rounds (id, position, answer, description, image, source_image, source_area)',
+      'id, name, category, updated_at, is_public, rounds (id, position, answer, description, image, source_image, source_area)',
     );
   check(error);
   return (data ?? []).map(parseRemotePack).filter((pack) => pack !== null);
@@ -81,6 +81,7 @@ export async function pushPack(
     p_category: pack.category,
     p_updated_at: pack.updatedAt ?? 0,
     p_rounds: rounds,
+    p_is_public: pack.isPublic === true,
   });
   check(error);
 }
@@ -119,6 +120,7 @@ export async function pullPack(
     category: remote.category,
     rounds,
     updatedAt: remote.updatedAt,
+    ...(remote.isPublic ? { isPublic: true } : {}),
   };
 }
 

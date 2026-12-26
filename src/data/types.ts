@@ -27,6 +27,11 @@ export interface Pack {
   /** One category for the whole pack, shown as a hint when the setting is on. Empty until the admin sets it. */
   category: string;
   rounds: Round[];
+  /**
+   * Listed in the gallery, where other signed-in hosts can copy it. Off unless the host
+   * ticks it; it takes effect once the pack has synced to the host's account.
+   */
+  isPublic?: boolean;
   /** When the pack was last saved, in milliseconds; set on every save. Sync keeps the newer copy. */
   updatedAt?: number;
 }

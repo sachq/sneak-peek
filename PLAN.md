@@ -20,8 +20,8 @@ In the first version:
 Out of scope (do not build):
 
 - AI-drawn images
-- Any network use outside the pack editor's two online features and sync. Setting up and playing a game work offline; the only thing a game sends, and only when the host is signed in and online, is where it has got to (see Sync)
-- Sharing or publishing packs between accounts
+- Any network use outside the pack editor's two online features, sync and the gallery of public packs. Setting up and playing a game work offline; the only thing a game sends, and only when the host is signed in and online, is where it has got to (see Sync)
+- Sharing packs in any way other than the public gallery: no links for signed-out people, no private sharing with chosen accounts, and no names, ratings or comments in the gallery
 - A server of our own, or keeping the AI key on a server
 - Players on their own phones
 - Typed guesses matched by the app
@@ -85,6 +85,7 @@ The copy in the browser is the working copy: every screen reads and writes it, a
 - Live position: while the host is signed in and online, the device playing a game saves where it has got to in the one-row-per-account table `live_games`: the pack, when that pack was last saved, the playing order, the image now in play and whether the game is over. It is sent when the image changes, not for each tile or score, and an empty row is sent when the game ends. It is best effort: the game never waits for it, and signed out or offline nothing is sent. The Answers page on another device signed in to the same account watches that row through Supabase Realtime. A row not updated for a day is ignored. The checks are pure functions in `src/data/sync/live.ts`, covered by tests.
 - Not synced: the Anthropic API key, the light or dark choice, and the game in progress beyond the live position above (no tiles, scores or timer).
 - The decisions are a pure function, `planSync` in `src/data/sync/plan.ts`, covered by tests.
+- Public packs: the pack editor has a Public checkbox, unticked by default and usable only while signed in. A public pack that has synced is listed on the Public packs page (`/gallery`), where other signed-in hosts see its name, category and number of images, and can add their own private copy of it, images and answers included; the copy has new ids and does not follow the original. Unticking Public takes the pack off the list. The tables stay readable by their owner only: the list and a pack's contents come from two database functions (`public_packs`, `public_pack`), and a storage rule lets a signed-in host download a picture only when it belongs to a public pack. The gallery code is `src/data/sync/gallery.ts`; it runs only when a signed-in host opens the gallery or copies a pack.
 
 Setting it up (once, by the owner of the build):
 
@@ -195,6 +196,7 @@ Actions:
 | Pack editor | Light | Edits are kept in the editor until Save is pressed; a new pack is stored only on its first save, and leaving with unsaved edits is asked about first. Image upload, manual square crop (adjustable later: zoom and re-position; a picture the host adds must be at least 300×300 pixels, any picture zooms up to 3×, and an image or crop under 500×500 carries a note that it may look soft on a TV), pack name and category, answer title, description, round order, export and import |
 | Settings | Light | Timer on or off and its duration, grid size, category hint, sound |
 | Game setup | Light | Pack choice, team names with add and remove (two to six teams), start button |
+| Public packs | Light | For signed-in hosts: other hosts' public packs by name, category and image count, each with Add to my packs |
 | How to play | Light | The rules in short for the host: what to set up, a turn step by step, scoring, the timer and the host's keys. Reached from a help icon in the header |
 | Answers | Light | For a second tab off the TV, or the host's phone: each image's code, thumbnail, answer and description in playing order, with the current image marked |
 | Play | Dark | Board in the middle; the team on turn named above it; countdown top right; the image count and category hint centred in the menu row above the board; a score table of every team on the left under the menu, with the points just won shown beside the winning row; the image's answer code under the board; the space below is kept for notices and the answer |

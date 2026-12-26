@@ -7,6 +7,7 @@ import { deletePack, listPacks, savePack } from '../data/db';
 import { exportPack, importPack, PackFileError, packFileName } from '../data/packFile';
 import { imageCount, NEW_PACK, UNTITLED_PACK } from '../data/packs';
 import { packsReplaced } from '../data/sync/signal';
+import { syncConfigured } from '../data/sync/supabase';
 import type { Pack } from '../data/types';
 import { navigate } from '../hooks/useRoute';
 import { useSync } from '../hooks/useSync';
@@ -84,6 +85,12 @@ export function PackList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Packs</h1>
         <div className="flex flex-wrap gap-2">
+          {/* Only in a build that was given a Supabase project. */}
+          {syncConfigured && (
+            <Button asChild variant="outline">
+              <a href="/gallery">Public packs</a>
+            </Button>
+          )}
           <Button variant="outline" type="button" onClick={() => fileInput.current?.click()}>
             Import pack
           </Button>
@@ -124,6 +131,7 @@ export function PackList() {
                     {pack.name || UNTITLED_PACK}
                   </a>
                   <Badge variant="secondary">{imageCount(pack.rounds.length)}</Badge>
+                  {pack.isPublic && <Badge variant="outline">Public</Badge>}
                 </div>
                 {confirmingId === pack.id ? (
                   <div className="flex flex-wrap items-center gap-2">

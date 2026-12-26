@@ -13,6 +13,7 @@ import { AdminLayout } from './screens/AdminLayout';
 import { AnswersScreen } from './screens/AnswersScreen';
 import { Game } from './screens/Game';
 import { HowToPlayScreen } from './screens/HowToPlayScreen';
+import { GalleryScreen } from './screens/GalleryScreen';
 import { PackEditor } from './screens/PackEditor';
 import { PackList } from './screens/PackList';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -97,6 +98,8 @@ export function App() {
     ) : (
       <PackList />
     );
+  } else if (section === 'gallery') {
+    page = <GalleryScreen />;
   } else if (section === 'answers') {
     page = <AnswersScreen />;
   } else if (section === 'how-to-play') {

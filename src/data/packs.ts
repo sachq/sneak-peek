@@ -30,6 +30,19 @@ export function normalisePack(stored: Omit<Pack, 'category'> & { category?: stri
   };
 }
 
+/**
+ * A pack taken from someone else, as the taker's own: new ids, so it never replaces
+ * or follows the original, and private until its new owner says otherwise.
+ */
+export function asOwnCopy(pack: Pack): Pack {
+  const { isPublic: _public, updatedAt: _saved, ...rest } = pack;
+  return {
+    ...rest,
+    id: crypto.randomUUID(),
+    rounds: pack.rounds.map((round) => ({ ...round, id: crypto.randomUUID() })),
+  };
+}
+
 export const imageCount = (count: number) => `${count} ${count === 1 ? 'image' : 'images'}`;
 
 /** Why a pack cannot be played yet, or null when it is ready. */

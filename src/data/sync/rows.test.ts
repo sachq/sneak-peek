@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRemotePack, usedImages } from './rows';
+import { parseGalleryPack, parseRemotePack, usedImages } from './rows';
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -39,11 +39,19 @@ describe('parseRemotePack', () => {
       name: 'Films',
       category: 'Actors',
       updatedAt: 9,
+      isPublic: false,
       rounds: [
         { id: 'r', answer: 'Jaws', description: 'A shark', image: A, source: { image: B, area } },
         { id: 's', answer: 'Alien', description: '', image: B },
       ],
     });
+  });
+
+  it('reads whether a pack is public, and takes anything but true as private', () => {
+    const row = { id: 'p', updated_at: 1, rounds: [] };
+    expect(parseRemotePack({ ...row, is_public: true })?.isPublic).toBe(true);
+    expect(parseRemotePack({ ...row, is_public: 'yes' })?.isPublic).toBe(false);
+    expect(parseRemotePack(row)?.isPublic).toBe(false);
   });
 
   it('drops a source it cannot read but keeps the image', () => {
@@ -76,5 +84,38 @@ describe('usedImages', () => {
     const C = 'c'.repeat(64);
     const second = { ...first, id: 'q', rounds: [{ ...first.rounds[0]!, image: C }] };
     expect([...usedImages([first, second])].sort()).toEqual([A, B, C]);
+  });
+});
+
+describe('parseGalleryPack', () => {
+  const row = {
+    id: 'p',
+    owner: 'o',
+    name: 'Films',
+    category: 'Actors',
+    image_count: 12,
+    updated_at: 9,
+  };
+
+  it('reads a row of the gallery list', () => {
+    expect(parseGalleryPack(row)).toEqual({
+      id: 'p',
+      owner: 'o',
+      name: 'Films',
+      category: 'Actors',
+      imageCount: 12,
+      updatedAt: 9,
+    });
+  });
+
+  it('reads a count sent as text', () => {
+    expect(parseGalleryPack({ ...row, image_count: '3' })?.imageCount).toBe(3);
+  });
+
+  it('leaves out a row with no owner, no images or a bad count', () => {
+    expect(parseGalleryPack({ ...row, owner: undefined })).toBeNull();
+    expect(parseGalleryPack({ ...row, image_count: 0 })).toBeNull();
+    expect(parseGalleryPack({ ...row, image_count: 'many' })).toBeNull();
+    expect(parseGalleryPack(null)).toBeNull();
   });
 });

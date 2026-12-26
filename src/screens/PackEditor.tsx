@@ -38,7 +38,9 @@ import {
 import { fetchImage, LOOKUP_GAP_MS, pause } from '../data/internet';
 import { choosePicture, picturesForIdea } from '../data/pictureChoice';
 import { NEW_PACK, newPack, UNTITLED_PACK } from '../data/packs';
+import { syncConfigured } from '../data/sync/supabase';
 import { navigate, setLeaveGuard } from '../hooks/useRoute';
+import { useSync } from '../hooks/useSync';
 import type { CropArea, Pack, Round } from '../data/types';
 import type { Settings } from '../game/types';
 import { InternetImageDialog } from './InternetImageDialog';
@@ -78,6 +80,8 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
   // undefined while loading, null when the pack does not exist
   const [pack, setPack] = useState<Pack | null | undefined>(undefined);
   const [cropping, setCropping] = useState<Cropping | null>(null);
+  // Making a pack public needs an account to hold it.
+  const signedIn = useSync().email !== null;
   const [saveFailed, setSaveFailed] = useState(false);
   // The image being edited; the first one until the admin picks another.
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -407,6 +411,36 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
           category hint is on in Settings.
         </p>
       </div>
+      {/* Only in a build that was given a Supabase project. */}
+      {syncConfigured && (
+        <div className="grid gap-2">
+          <div className="flex items-center gap-2">
+            <input
+              id="pack-public"
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={pack.isPublic === true}
+              disabled={!signedIn}
+              aria-describedby="pack-public-hint"
+              onChange={(event) => update({ ...pack, isPublic: event.target.checked })}
+            />
+            <Label htmlFor="pack-public">Public</Label>
+          </div>
+          <p id="pack-public-hint" className="text-sm text-muted-foreground">
+            {signedIn ? (
+              'Lists this pack under Public packs, where other signed-in hosts can see its name and category and add their own copy of it, images and answers included. Untick it to take it off the list; copies already made stay with their owners.'
+            ) : (
+              <>
+                Sign in to share a pack with other hosts. You can do that in{' '}
+                <a className="underline underline-offset-4" href="/settings">
+                  Settings
+                </a>
+                .
+              </>
+            )}
+          </p>
+        </div>
+      )}
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Button

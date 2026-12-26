@@ -17,6 +17,8 @@ export interface RemotePack {
   category: string;
   rounds: RemoteRound[];
   updatedAt: number;
+  /** Listed in the gallery for other signed-in hosts */
+  isPublic: boolean;
 }
 
 const HASH = /^[0-9a-f]{64}$/;
@@ -68,6 +70,7 @@ export function parseRemotePack(row: unknown): RemotePack | null {
     category: typeof row.category === 'string' ? row.category : '',
     rounds: inOrder,
     updatedAt: row.updated_at,
+    isPublic: row.is_public === true,
   };
 }
 
@@ -81,4 +84,31 @@ export function usedImages(packs: RemotePack[]): Set<string> {
     }
   }
   return used;
+}
+
+/** A public pack as the gallery lists it: no pictures or answers */
+export interface GalleryPack {
+  id: string;
+  /** The account it belongs to, whose folder holds its pictures */
+  owner: string;
+  name: string;
+  category: string;
+  imageCount: number;
+  updatedAt: number;
+}
+
+/** Reads a row of the gallery list. A row that cannot be trusted gives null. */
+export function parseGalleryPack(row: unknown): GalleryPack | null {
+  if (!isRecord(row) || typeof row.id !== 'string' || typeof row.owner !== 'string') return null;
+  // A count comes as a number, or as text when it is a database big integer.
+  const imageCount = Number(row.image_count);
+  if (!isCount(imageCount) || imageCount === 0) return null;
+  return {
+    id: row.id,
+    owner: row.owner,
+    name: typeof row.name === 'string' ? row.name : '',
+    category: typeof row.category === 'string' ? row.category : '',
+    imageCount,
+    updatedAt: isCount(row.updated_at) ? row.updated_at : 0,
+  };
 }
