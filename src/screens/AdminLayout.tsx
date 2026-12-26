@@ -67,7 +67,8 @@ export function AdminLayout({ section, children }: { section: string; children: 
             />
           </a>
           {LINKS.map((link) => {
-            const current = link.section === section;
+            // The public packs are a tab of the Packs page.
+            const current = link.section === (section === 'gallery' ? 'packs' : section);
             return (
               <Button
                 key={link.section}

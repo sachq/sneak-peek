@@ -4,17 +4,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { imageCount, UNTITLED_PACK } from '../data/packs';
-import { copyPublicPack, listPublicPacks } from '../data/sync/gallery';
-import type { GalleryPack } from '../data/sync/rows';
+import { copyPublicPack, listPublicPacks, type ListedPack } from '../data/sync/gallery';
 import { syncConfigured } from '../data/sync/supabase';
 import { useSync } from '../hooks/useSync';
+import { PacksTabs } from './PacksTabs';
 
 /** Public packs from other hosts, which a signed-in host can copy into their own packs. */
 export function GalleryScreen() {
   const sync = useSync();
   const signedIn = sync.email !== null;
   // null until the list has arrived
-  const [packs, setPacks] = useState<GalleryPack[] | null>(null);
+  const [packs, setPacks] = useState<ListedPack[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The pack being copied now, and where each copied pack ended up
   const [copying, setCopying] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export function GalleryScreen() {
     };
   }, [signedIn]);
 
-  const copy = async (entry: GalleryPack) => {
+  const copy = async (entry: ListedPack) => {
     setCopying(entry.id);
     setError(null);
     try {
@@ -49,13 +49,11 @@ export function GalleryScreen() {
 
   return (
     <>
-      <Button asChild variant="link" className="self-start px-0">
-        <a href="/packs">← Your packs</a>
-      </Button>
-      <h1 className="text-3xl font-semibold tracking-tight">Public packs</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Packs</h1>
+      <PacksTabs current="public" />
       <p className="text-sm text-muted-foreground">
-        Packs other hosts have chosen to share. Adding one puts your own copy in your packs, to play
-        or change as you like. To share one of yours, tick Public in its editor.
+        Packs hosts have chosen to share, yours included. Adding one puts your own copy in your
+        packs, to play or change as you like. To share one of yours, tick Public in its editor.
       </p>
       {!syncConfigured || !signedIn ? (
         <p className="text-sm text-muted-foreground">
@@ -95,8 +93,13 @@ export function GalleryScreen() {
                       <span className="text-base font-medium">{entry.name || UNTITLED_PACK}</span>
                       {entry.category && <Badge variant="outline">{entry.category}</Badge>}
                       <Badge variant="secondary">{imageCount(entry.imageCount)}</Badge>
+                      {entry.mine && <Badge variant="outline">Yours</Badge>}
                     </div>
-                    {copies[entry.id] ? (
+                    {entry.mine ? (
+                      <Button asChild variant="outline">
+                        <a href={`/packs/${entry.id}`}>Edit</a>
+                      </Button>
+                    ) : copies[entry.id] ? (
                       <Button asChild variant="outline">
                         <a href={`/packs/${copies[entry.id]}`}>Added: open it</a>
                       </Button>

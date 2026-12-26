@@ -11,13 +11,23 @@ import { getClient } from './supabase';
  * pack from it; never during a game.
  */
 
-/** Other hosts' public packs, newest first. */
-export async function listPublicPacks(): Promise<GalleryPack[]> {
+/** A pack in the gallery, with whether it is the signed-in host's own */
+export type ListedPack = GalleryPack & { mine: boolean };
+
+/** Every public pack, newest first; the host's own are marked. */
+export async function listPublicPacks(): Promise<ListedPack[]> {
   const client = await getClient();
-  const { data, error } = await client.rpc('public_packs');
+  const [{ data, error }, session] = await Promise.all([
+    client.rpc('public_packs'),
+    client.auth.getSession(),
+  ]);
   if (error) throw new Error(error.message);
+  const me = session.data.session?.user.id;
   const rows: unknown[] = Array.isArray(data) ? data : [];
-  return rows.map(parseGalleryPack).filter((pack) => pack !== null);
+  return rows
+    .map(parseGalleryPack)
+    .filter((pack) => pack !== null)
+    .map((pack) => ({ ...pack, mine: pack.owner === me }));
 }
 
 /**

@@ -9,7 +9,7 @@ One laptop is mirrored to a TV. The host judges guesses out loud and records the
 - Packs of images made in the built-in editor, with cropping
 - 5x5 or 3x3 boards, one timer per image, two to six teams
 - Pack export and import
-- Public packs: tick Public on a pack to list it for other signed-in hosts, and add your own copy of theirs from the Public packs page
+- Public packs: tick Public on a pack to list it for other signed-in hosts, and add your own copy of theirs from the Public packs tab
 - Images from the internet: a search of Wikimedia Commons, Openverse or TMDB (with your own TMDB key), or a pasted picture address
 - Packs filled by AI from a category, using your own Anthropic API key
 - Optional sign-in with Google to copy your own packs and settings between devices

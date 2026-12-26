@@ -7,10 +7,10 @@ import { deletePack, listPacks, savePack } from '../data/db';
 import { exportPack, importPack, PackFileError, packFileName } from '../data/packFile';
 import { imageCount, NEW_PACK, UNTITLED_PACK } from '../data/packs';
 import { packsReplaced } from '../data/sync/signal';
-import { syncConfigured } from '../data/sync/supabase';
 import type { Pack } from '../data/types';
 import { navigate } from '../hooks/useRoute';
 import { useSync } from '../hooks/useSync';
+import { PacksTabs } from './PacksTabs';
 
 export function PackList() {
   const [packs, setPacks] = useState<Pack[] | null>(null);
@@ -85,12 +85,6 @@ export function PackList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Packs</h1>
         <div className="flex flex-wrap gap-2">
-          {/* Only in a build that was given a Supabase project. */}
-          {syncConfigured && (
-            <Button asChild variant="outline">
-              <a href="/gallery">Public packs</a>
-            </Button>
-          )}
           <Button variant="outline" type="button" onClick={() => fileInput.current?.click()}>
             Import pack
           </Button>
@@ -106,6 +100,7 @@ export function PackList() {
           </Button>
         </div>
       </div>
+      <PacksTabs current="mine" />
       {importError && (
         <Alert variant="destructive">
           <AlertDescription>{importError}</AlertDescription>
