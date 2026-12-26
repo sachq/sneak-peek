@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org): a major number for ch
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-26
+
 - Sign-in is with Google; the emailed sign-in link is removed
 - Syncing is shown clearly: a coloured sync icon in the header, and a progress line while packs are copied, as on a first sign-in on a new device
 - The Answers link opens in the same tab
