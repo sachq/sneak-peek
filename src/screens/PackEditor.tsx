@@ -211,6 +211,16 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
     }
   };
 
+  // Images that still need an answer, in pack order
+  const unanswered = pack.rounds.filter((round) => round.answer.trim() === '');
+  /** Moves to the next image with no answer after the one shown, wrapping to the first. */
+  const showNextUnanswered = () => {
+    const from = pack.rounds.findIndex((round) => round.id === selectedId);
+    const next =
+      pack.rounds.slice(from + 1).find((round) => round.answer.trim() === '') ?? unanswered[0];
+    if (next) setSelectedId(next.id);
+  };
+
   const saveBar = (
     <div className="flex items-center justify-end gap-3">
       <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -514,10 +524,23 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
 
       {/* Carousel: every image as a thumbnail; the chosen one is edited below. */}
       <div className="grid gap-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-medium">
             {selected ? `Image ${selectedIndex + 1} of ${pack.rounds.length}` : 'No images yet'}
           </h2>
+          {/* A pack cannot be played until every image has an answer. */}
+          {unanswered.length > 0 && (
+            <p className="mr-auto flex flex-wrap items-center gap-2 text-sm text-destructive">
+              <span aria-live="polite">
+                {unanswered.length === 1
+                  ? '1 image has no answer'
+                  : `${unanswered.length} images have no answer`}
+              </span>
+              <Button variant="outline" size="sm" type="button" onClick={showNextUnanswered}>
+                Show next
+              </Button>
+            </p>
+          )}
           <div className="flex gap-1">
             <Button
               variant="outline"
@@ -544,22 +567,24 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
         <ol className="scrollbar-hidden flex snap-x scroll-px-3 gap-3 overflow-x-auto px-3 pt-2 pb-3">
           {pack.rounds.map((round, index) => {
             const current = round.id === selected?.id;
+            const blank = round.answer.trim() === '';
             return (
               <li key={round.id} id={`thumb-${round.id}`} className="shrink-0 snap-start">
                 <button
                   type="button"
                   className="group grid w-thumb content-start gap-1 rounded-lg text-left outline-none"
                   aria-current={current ? 'true' : undefined}
-                  aria-label={`Image ${index + 1}: ${round.answer || 'no answer yet'}`}
+                  aria-invalid={blank || undefined}
+                  aria-label={`Image ${index + 1}: ${blank ? 'no answer yet' : round.answer}`}
                   onClick={() => setSelectedId(round.id)}
                 >
                   <BlobImage
-                    className="size-thumb rounded-lg border object-cover ring-offset-2 ring-offset-background transition-shadow group-hover:ring-2 group-hover:ring-ring/50 group-focus-visible:ring-2 group-focus-visible:ring-ring group-aria-current:ring-2 group-aria-current:ring-primary"
+                    className="size-thumb rounded-lg border object-cover ring-offset-2 ring-offset-background transition-shadow group-aria-invalid:border-destructive group-hover:ring-2 group-hover:ring-ring/50 group-focus-visible:ring-2 group-focus-visible:ring-ring group-aria-current:ring-2 group-aria-current:ring-primary"
                     blob={round.image}
                     alt=""
                   />
-                  <span className="text-center text-xs wrap-break-word text-muted-foreground group-aria-current:text-foreground">
-                    {round.answer || 'No answer yet'}
+                  <span className="text-center text-xs wrap-break-word text-muted-foreground group-aria-current:text-foreground group-aria-invalid:text-destructive">
+                    {blank ? 'No answer yet' : round.answer}
                   </span>
                 </button>
               </li>
@@ -620,6 +645,8 @@ export function PackEditor({ packId, gridSize }: PackEditorProps) {
                 autoComplete="off"
                 id={`${selected.id}-answer`}
                 value={selected.answer}
+                required
+                aria-invalid={selected.answer.trim() === ''}
                 onChange={(event) => updateRound(selected.id, { answer: event.target.value })}
               />
             </div>
